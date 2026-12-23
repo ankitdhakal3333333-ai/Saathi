@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#6366f1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="SathiAI — All-in-One Mobile AI Agent Hub with specialized AI agents, custom agent builder, multi-step workflows, and smart AI tools." />
+  <title>SathiAI — All-in-One AI Agent Hub</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l2.6 6.9L21.5 12l-6.9 2.6L12 21.5l-2.6-6.9L2.5 12l6.9-2.6L12 2z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>SathiAI</h1>
+          <span><i class="status-dot" id="engineDot"></i> <span id="engineStatusLabel">Smart Offline AI</span></span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="pill-badge" id="bgVoiceToggleBtn" title="Hands-Free Background Voice Mode">🎙️ Voice</button>
+        <button class="pill-badge" id="bgJobsQuickBtn" title="Background Agent Runner">⚡ Bg</button>
+        <button class="pill-badge" id="selfUpdateQuickBtn" title="AI Auto-Coder Self-Update">🧬 Code</button>
+        <button class="pill-badge" id="langQuickBtn" title="Switch language">NP/EN</button>
+        <button class="icon-btn" id="themeToggleBtn" title="Toggle theme" aria-label="Toggle theme">
+          <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Background Voice Bar (shown when Hands-Free Voice Mode is ON) -->
+    <div id="bgVoiceBar" class="bg-voice-bar" style="display:none;">
+      <div class="bg-voice-left">
+        <span class="voice-wave" id="voiceWave"><i></i><i></i><i></i></span>
+        <div>
+          <strong id="bgVoiceStatus">Listening in background...</strong>
+          <div id="bgVoiceTranscript" class="patch-meta">Say "Sathi ..." or speak any command</div>
+        </div>
+      </div>
+      <div class="bg-voice-actions">
+        <button type="button" class="mini-toggle" id="bgVoiceMuteBtn" title="Toggle auto-speak reply">🔊 Speak</button>
+        <button type="button" class="mini-toggle" id="bgVoiceStopBtn" title="Stop background voice">Stop</button>
+      </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="app-main">
+      <!-- 1. AGENTS CHAT VIEW -->
+      <section id="view-chat" class="view view-chat active">
+        <div class="agent-strip" id="agentStrip"></div>
+
+        <div class="chat-toolbar">
+          <div class="chat-agent-info">
+            <span id="activeAgentDesc"><strong>Sathi General</strong> • All-in-one assistant</span>
+          </div>
+          <div class="chat-mode-btns">
+            <button class="mini-toggle" id="runInBgChatBtn" title="Run typed prompt as background agent task">⚡ Bg</button>
+            <button class="mini-toggle" id="autoRouteBtn" title="Automatically pick best agent">Auto</button>
+            <button class="mini-toggle" id="teamModeBtn" title="Run 3 AI agents together">Team</button>
+            <button class="mini-toggle" id="exportChatBtn" title="Export chat">Export</button>
+            <button class="mini-toggle" id="clearChatBtn" title="Clear current chat">Clear</button>
+          </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages"></div>
+
+        <form class="chat-composer" id="chatForm">
+          <div class="composer-input-wrap">
+            <textarea id="chatInput" rows="1" placeholder="Ask any AI agent... (Nepali / English)"></textarea>
+            <button type="button" class="mic-btn" id="voiceBtn" title="Voice input" aria-label="Voice input">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+          <button type="submit" class="send-btn" title="Send" aria-label="Send">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </form>
+      </section>
+
+      <!-- 2. AI TOOLS VIEW -->
+      <section id="view-tools" class="view">
+        <div class="section-head">
+          <h2>AI Toolbox</h2>
+          <p>8 built-in AI utilities — instant offline mode or powered by your live API key.</p>
+        </div>
+
+        <div class="tools-grid" id="toolsGrid"></div>
+        <div id="toolWorkspace" class="panel-card"></div>
+        <div id="customPluginZone" class="custom-plugin-zone"></div>
+      </section>
+
+      <!-- 3. WORKFLOWS & AUTO-CODER VIEW -->
+      <section id="view-workflows" class="view">
+        <div class="section-head">
+          <h2>Auto-Coder & Workflows</h2>
+          <p>Let AI modify this app live, run agent pipelines, or build custom AI agents.</p>
+        </div>
+
+        <div class="seg-tabs">
+          <button type="button" class="seg-tab active" data-wf-tab="bgagent">⚡ Bg Agent</button>
+          <button type="button" class="seg-tab" data-wf-tab="autocoder">🧬 Auto-Code</button>
+          <button type="button" class="seg-tab" data-wf-tab="pipelines">🔄 Pipelines</button>
+          <button type="button" class="seg-tab" data-wf-tab="builder">🤖 Agents</button>
+        </div>
+
+        <!-- Sub-tab 0: Background Autonomous Agent -->
+        <div id="wf-bgagent" class="wf-subview active">
+          <div class="safety-banner">
+            <span>⚡ <strong>Background Runner:</strong> Agent executes your tasks asynchronously while you keep using the app.</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="enableNotifBtn">🔔 Alerts</button>
+          </div>
+
+          <div class="panel-card">
+            <h3>🤖 Dispatch Background Task</h3>
+            <p class="panel-sub">Give any command — the agent plans, executes real actions inside the app (tasks, vault, self-updates, new agents, reminders), and notifies you when done!</p>
+
+            <div class="quick-mod-chips" id="bgQuickChips">
+              <button type="button" class="quick-mod-chip" data-bg-cmd="Create 5 actionable tasks for launching my YouTube channel">📋 Make YT Tasks</button>
+              <button type="button" class="quick-mod-chip" data-bg-cmd="Add a Neon Purple theme to the app">🎨 Apply Theme</button>
+              <button type="button" class="quick-mod-chip" data-bg-cmd="Add a Mini Calculator widget inside Tools">🧮 Install Calculator</button>
+              <button type="button" class="quick-mod-chip" data-bg-cmd="Add a Fitness & Nepali Diet Coach AI agent">💪 Add Fitness Agent</button>
+              <button type="button" class="quick-mod-chip" data-bg-cmd="Remind me to take a break and drink water" data-bg-delay="10">⏰ 10s Reminder</button>
+              <button type="button" class="quick-mod-chip" data-bg-cmd="Plan a 3-day Pokhara trip and save it to Vault">🗺️ Research & Save</button>
+            </div>
+
+            <div class="field">
+              <label for="bgCommandInput">Command / Task for Agent</label>
+              <textarea id="bgCommandInput" class="textarea" placeholder="e.g. Create tasks for studying Python, or Apply Emerald theme, or Remind me to push code to GitHub..."></textarea>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="bgDelaySelect">Schedule / Start</label>
+                <select id="bgDelaySelect" class="select">
+                  <option value="0">Run Immediately (Background)</option>
+                  <option value="10">After 10 seconds</option>
+                  <option value="30">After 30 seconds</option>
+                  <option value="60">After 1 minute</option>
+                  <option value="300">After 5 minutes</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="bgPrioritySelect">Mode</label>
+                <select id="bgPrioritySelect" class="select">
+                  <option value="auto">Auto-Execute Actions</option>
+                  <option value="deep">Deep Research + Save Vault</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary" id="dispatchBgBtn">🚀 Run Task in Background</button>
+          </div>
+
+          <div class="panel-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <h3>📡 Live Background Missions</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="clearDoneBgBtn">Clear Done</button>
+            </div>
+            <p class="panel-sub">Real-time execution progress, logs & completed actions. (Note: Keep this tab open/installed as PWA for scheduled timers.)</p>
+            <div id="bgJobList"></div>
+          </div>
+        </div>
+
+        <!-- Sub-tab 1: Self-Modifying Auto-Coder -->
+        <div id="wf-autocoder" class="wf-subview">
+          <div class="safety-banner">
+            <span>🛡️ <strong>Safe Mode Active:</strong> Every self-update creates a version snapshot with 1-click Rollback.</span>
+            <span class="pill-badge" id="appVersionBadge">v1.0</span>
+          </div>
+
+          <div class="panel-card">
+            <h3>🧑‍💻 Autonomous Auto-Coding Agent</h3>
+            <p class="panel-sub">Give one coding goal — the agent runs a 4-step loop: <strong>Plan → Write Code → Self-Review & Fix → Apply/Export</strong>.</p>
+
+            <div class="quick-mod-chips" id="acQuickChips">
+              <button type="button" class="quick-mod-chip" data-ac-goal="Add a Pomodoro focus timer widget inside Tools" data-ac-target="self_widget">⏱️ Pomodoro Widget</button>
+              <button type="button" class="quick-mod-chip" data-ac-goal="Create a clean Python expense tracker CLI script" data-ac-target="standalone">🐍 Python Expense App</button>
+              <button type="button" class="quick-mod-chip" data-ac-goal="Build a modern responsive HTML/CSS/JS Login Card" data-ac-target="standalone">🔐 Login Card UI</button>
+              <button type="button" class="quick-mod-chip" data-ac-goal="Add a sleek Neon Violet theme to SathiAI" data-ac-target="self_css">🎨 Neon Violet Theme</button>
+            </div>
+
+            <div class="field">
+              <label for="acTarget">Where should the Auto-Coding Agent deliver?</label>
+              <select id="acTarget" class="select">
+                <option value="standalone">Generate Standalone Code (Copy / Download / Send to GitHub Editor)</option>
+                <option value="self_widget">Auto-Install Live Widget inside SathiAI Tools</option>
+                <option value="self_css">Auto-Apply Live CSS Theme to SathiAI</option>
+                <option value="github_editor">Load Directly into GitHub / Project Editor</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="acGoalInput">Coding Goal / Feature Specification</label>
+              <textarea id="acGoalInput" class="textarea" placeholder="e.g. Build a Pomodoro timer widget, or Write a Python script to organize files..."></textarea>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="runAutoCoderBtn">🚀 Launch Auto-Coding Agent</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="acClearBtn">Clear</button>
+            </div>
+
+            <div id="acRunOutput" style="margin-top:12px;"></div>
+          </div>
+
+          <div class="panel-card">
+            <h3>🧬 AI Self-Modification Engine</h3>
+            <p class="panel-sub">Describe what you want to change or add — AI will auto-code the patch and update this app live!</p>
+
+            <div class="quick-mod-chips" id="quickModChips">
+              <button type="button" class="quick-mod-chip" data-mod="Add a sleek Emerald Green cyberpunk theme" data-mod-type="css">🎨 Emerald Theme</button>
+              <button type="button" class="quick-mod-chip" data-mod="Add a working mini Calculator widget inside Tools" data-mod-type="widget">🧮 Add Calculator</button>
+              <button type="button" class="quick-mod-chip" data-mod="Add a Daily Motivation Quote widget inside Tools" data-mod-type="widget">💡 Quote Widget</button>
+              <button type="button" class="quick-mod-chip" data-mod="Add a Fitness & Nepali Diet Coach AI agent" data-mod-type="agent">💪 Add Fitness Agent</button>
+              <button type="button" class="quick-mod-chip" data-mod="Rename app header title to NepalAI Studio" data-mod-type="js">🏷️ Rename App</button>
+            </div>
+
+            <div class="field">
+              <label for="modType">Modification Type</label>
+              <select id="modType" class="select">
+                <option value="auto">Auto-Detect (Recommended)</option>
+                <option value="css">CSS Theme / Design Patch</option>
+                <option value="widget">New Mini-App / Tool Widget (HTML + JS)</option>
+                <option value="agent">New Built-in AI Agent (JSON)</option>
+                <option value="js">Live App Behavior Patch (JavaScript)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="modInstruction">Tell AI how to modify the app</label>
+              <textarea id="modInstruction" class="textarea" placeholder="e.g. Make buttons rounded pill style with neon cyan glow... OR Add a currency converter tool NPR to USD..."></textarea>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="generatePatchBtn">✨ AI Auto-Code Patch</button>
+              <button type="button" class="btn btn-secondary" id="exportPatchedHtmlBtn">📦 Export Updated Source</button>
+            </div>
+
+            <div id="patchPreviewWrap" style="display:none; margin-top:14px;">
+              <div class="field">
+                <label for="patchTitleInput">Patch Name / Version Note</label>
+                <input id="patchTitleInput" class="input" type="text" placeholder="e.g. Emerald Theme Patch" />
+              </div>
+              <div class="field">
+                <label for="patchCodeEditor">Generated Code (Editable before applying)</label>
+                <textarea id="patchCodeEditor" class="code-editor" spellcheck="false"></textarea>
+              </div>
+              <div id="patchExplanation" class="patch-meta" style="margin-bottom:10px;"></div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary" id="applyPatchBtn">🚀 Apply Self-Update Live</button>
+                <button type="button" class="btn btn-secondary" id="discardPatchBtn">Discard</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>🌐 External Project & GitHub Auto-Coder</h3>
+            <p class="panel-sub">Load any file from your GitHub repo (or paste code from any app), let AI write/improve it, and commit directly to GitHub or download.</p>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="ghRepo">GitHub Repo (owner/repo)</label>
+                <input id="ghRepo" class="input" type="text" placeholder="username/my-app" />
+              </div>
+              <div class="field">
+                <label for="ghBranch">Branch</label>
+                <input id="ghBranch" class="input" type="text" value="main" />
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="ghPath">File Path</label>
+                <input id="ghPath" class="input" type="text" placeholder="e.g. index.html or app.py" />
+              </div>
+              <div class="field">
+                <label for="ghToken">GitHub Token (stored locally)</label>
+                <input id="ghToken" class="input" type="password" placeholder="ghp_... (optional for read)" />
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-bottom:12px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="ghLoadBtn">📥 Load from GitHub</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="ghOpenLocalBtn">📂 Open Local File</button>
+              <input type="file" id="ghLocalFileInput" accept=".html,.css,.js,.ts,.jsx,.tsx,.py,.dart,.json,.md,.txt,.java,.kt,.php" style="display:none;" />
+            </div>
+
+            <div class="field">
+              <label for="ghInstruction">What should AI write or edit in this file?</label>
+              <input id="ghInstruction" class="input" type="text" placeholder="e.g. Improve UI design, fix bugs, add comments, or create a new feature..." />
+            </div>
+
+            <div class="field">
+              <label for="ghCodeEditor">Project File Code</label>
+              <textarea id="ghCodeEditor" class="code-editor" style="min-height:170px;" spellcheck="false" placeholder="Load a file from GitHub, open a local file, or paste code from any app here..."></textarea>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="ghAiEditBtn">✨ AI Write / Edit Code</button>
+              <button type="button" class="btn btn-primary" id="ghPushBtn">🚀 Push to GitHub</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="ghCopyBtn">Copy</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="ghDownloadBtn">Download</button>
+            </div>
+            <div id="ghStatus" class="patch-meta" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="panel-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <h3>🕒 Self-Update History & Rollback</h3>
+              <button type="button" class="btn btn-danger btn-sm" id="rollbackAllBtn">Reset to v1.0</button>
+            </div>
+            <p class="panel-sub">Toggle any AI patch ON/OFF, inspect its code, or roll back instantly.</p>
+            <div id="patchHistoryList"></div>
+          </div>
+        </div>
+
+        <!-- Sub-tab 2: Pipelines -->
+        <div id="wf-pipelines" class="wf-subview">
+          <div class="panel-card">
+            <h3>⚡ Run Multi-Agent Pipeline</h3>
+            <p class="panel-sub">Enter one goal/topic and let multiple specialized AI agents collaborate step by step.</p>
+            <div class="field">
+              <label for="pipelineInput">Your Topic / Goal / Idea</label>
+              <input id="pipelineInput" class="input" type="text" placeholder="e.g. Build a Nepali expense tracker mobile app" />
+            </div>
+            <div id="pipelineList"></div>
+            <div id="pipelineOutput"></div>
+          </div>
+        </div>
+
+        <!-- Sub-tab 3: Agent Builder -->
+        <div id="wf-builder" class="wf-subview">
+          <div class="panel-card">
+            <h3>🤖 Create Custom AI Agent</h3>
+            <p class="panel-sub">Custom agents are saved locally and immediately appear in the Agents Chat tab.</p>
+            <form id="customAgentForm">
+              <div class="row-2">
+                <div class="field">
+                  <label for="caName">Agent Name</label>
+                  <input id="caName" class="input" type="text" placeholder="e.g. Fitness Coach" required />
+                </div>
+                <div class="field">
+                  <label for="caEmoji">Icon Emoji</label>
+                  <input id="caEmoji" class="input" type="text" placeholder="💪" maxlength="4" value="🤖" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="caRole">Specialty / Short Role</label>
+                <input id="caRole" class="input" type="text" placeholder="e.g. Home workouts & Nepali diet plan" required />
+              </div>
+              <div class="field">
+                <label for="caPrompt">System Prompt (Instructions)</label>
+                <textarea id="caPrompt" class="textarea" placeholder="Define how this agent should think, respond, and help the user..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">+ Create AI Agent</button>
+            </form>
+
+            <div id="customAgentList" style="margin-top: 14px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. VAULT (SAVED & TASKS) VIEW -->
+      <section id="view-vault" class="view">
+        <div class="section-head">
+          <h2>Saved Vault & AI Tasks</h2>
+          <p>Bookmarks from AI chats/tools and your actionable task checklist.</p>
+        </div>
+
+        <div class="panel-card">
+          <h3>✅ Quick AI Tasks</h3>
+          <p class="panel-sub">Add tasks manually or generate them automatically from the Task Expander tool.</p>
+          <form id="taskForm" style="display:flex; gap:8px; margin-bottom:12px;">
+            <input id="taskInput" class="input" type="text" placeholder="Add a new task..." />
+            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+          </form>
+          <div id="taskList"></div>
+        </div>
+
+        <div class="panel-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+            <h3>📌 Saved AI Outputs</h3>
+            <button class="btn btn-secondary btn-sm" id="exportVaultBtn">Export JSON</button>
+          </div>
+          <div class="field">
+            <input id="vaultSearch" class="input" type="text" placeholder="Search saved responses..." />
+          </div>
+          <div id="vaultList"></div>
+        </div>
+      </section>
+
+      <!-- 5. SETTINGS VIEW -->
+      <section id="view-settings" class="view">
+        <div class="section-head">
+          <h2>Settings & AI Engine</h2>
+          <p>Use the free built-in engine or connect your own Gemini / OpenAI-compatible API key.</p>
+        </div>
+
+        <div class="panel-card">
+          <h3>🧠 AI Engine Configuration</h3>
+          <p class="panel-sub">API keys are stored only in your browser's localStorage and sent directly to the provider you select.</p>
+          <div class="field">
+            <label for="aiProvider">AI Engine Mode</label>
+            <select id="aiProvider" class="select">
+              <option value="offline">Smart Built-in Engine (Free, No Key Required)</option>
+              <option value="gemini">Google Gemini API (Live AI)</option>
+              <option value="openai">OpenAI-Compatible API (OpenAI / Groq / OpenRouter)</option>
+            </select>
+          </div>
+
+          <div id="geminiFields" style="display:none;">
+            <div class="field">
+              <label for="geminiKey">Gemini API Key</label>
+              <input id="geminiKey" class="input" type="password" placeholder="AIza..." />
+            </div>
+            <div class="field">
+              <label for="geminiModel">Gemini Model</label>
+              <input id="geminiModel" class="input" type="text" value="gemini-2.5-flash" />
+            </div>
+          </div>
+
+          <div id="openaiFields" style="display:none;">
+            <div class="field">
+              <label for="openaiEndpoint">API Endpoint URL</label>
+              <input id="openaiEndpoint" class="input" type="text" value="https://api.openai.com/v1/chat/completions" />
+            </div>
+            <div class="field">
+              <label for="openaiKey">API Key</label>
+              <input id="openaiKey" class="input" type="password" placeholder="sk-..." />
+            </div>
+            <div class="field">
+              <label for="openaiModel">Model Name</label>
+              <input id="openaiModel" class="input" type="text" value="gpt-4o-mini" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="prefLanguage">Preferred Response Language</label>
+            <select id="prefLanguage" class="select">
+              <option value="roman_nepali">Romanized Nepali (Sajilo Nepali)</option>
+              <option value="nepali">नेपाली (Devanagari)</option>
+              <option value="english">English</option>
+            </select>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+            <button class="btn btn-secondary" id="testApiBtn">Test Engine</button>
+          </div>
+          <div id="settingsStatus" style="margin-top:10px; font-size:0.82rem; color:var(--text-muted);"></div>
+        </div>
+
+        <div class="panel-card">
+          <h3>🎙️ Background Voice Assistant</h3>
+          <p class="panel-sub">Tap <strong>🎙️ Voice</strong> in the top header to keep hands-free voice listening active across all tabs with spoken AI replies.</p>
+          <div class="row-2">
+            <div class="field">
+              <label for="voiceWakeWord">Wake Word Mode</label>
+              <select id="voiceWakeWord" class="select">
+                <option value="sathi">Say "Sathi ..." (Recommended)</option>
+                <option value="jarvis">Say "Jarvis ..."</option>
+                <option value="off">Off (Direct Hands-Free)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="voiceSpeakRate">Reply Voice Speed</label>
+              <select id="voiceSpeakRate" class="select">
+                <option value="0.9">Slow (0.9x)</option>
+                <option value="1">Normal (1.0x)</option>
+                <option value="1.15">Fast (1.15x)</option>
+                <option value="1.3">Very Fast (1.3x)</option>
+              </select>
+            </div>
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+            <input type="checkbox" id="voiceAutoSpeak" checked style="width:18px; height:18px; accent-color:var(--accent);" />
+            Auto-speak AI replies & background alerts out loud
+          </label>
+        </div>
+
+        <div class="panel-card">
+          <h3>📱 Install as Mobile App (PWA)</h3>
+          <p class="panel-sub">When hosted on GitHub Pages / Vercel / Netlify (HTTPS), you can install SathiAI right onto your Android or iPhone home screen.</p>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" id="installPwaBtn" style="display:none;">Install App</button>
+            <span class="tag">Android Chrome: Menu → Add to Home screen</span>
+            <span class="tag">iPhone Safari: Share → Add to Home Screen</span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h3>💾 Data & Backup</h3>
+          <p class="panel-sub">Manage all locally saved chats, custom agents, tasks, and bookmarks.</p>
+          <div class="btn-row">
+            <button class="btn btn-secondary" id="backupDataBtn">Download Backup</button>
+            <button class="btn btn-secondary" id="importDataBtn">Restore Backup</button>
+            <input type="file" id="importFileInput" accept=".json" style="display:none;" />
+            <button class="btn btn-danger" id="resetAllBtn">Reset All Data</button>
+          </div>
+        </div>
+
+        <div class="panel-card" style="text-align:center;">
+          <p style="font-size:0.8rem; color:var(--text-muted);">
+            <strong>SathiAI v1.0</strong> • Multi-Agent Mobile AI Hub<br/>
+            8 Built-in AI Agents • Custom Agent Builder • 8 AI Tools • 4 Agent Pipelines
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-view="chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>Agents</span>
+      </button>
+      <button class="nav-btn" data-view="tools">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+        </svg>
+        <span>Tools</span>
+      </button>
+      <button class="nav-btn" data-view="workflows">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+        <span>Workflows</span>
+      </button>
+      <button class="nav-btn" data-view="vault">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>Vault</span>
+      </button>
+      <button class="nav-btn" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
