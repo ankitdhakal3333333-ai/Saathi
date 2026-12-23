@@ -1,4 +1,4 @@
-name: Deploy SathiAI to GitHub Pages
+name: Deploy Saathi to GitHub Pages
 
 on:
   push:
