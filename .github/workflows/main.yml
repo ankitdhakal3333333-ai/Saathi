@@ -1,9 +1,7 @@
-name: Deploy Saathi to GitHub Pages
-
-on:
-  push:
-    branches: ["main"]
-  workflow_dispatch:
+- name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
 permissions:
   contents: read
