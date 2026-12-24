@@ -41,12 +41,33 @@ jobs:
           cp index.html styles.css app.js sw.js www/
           cp -f manifest.json www/ 2>/dev/null || true
 
-      - name: Create Capacitor project and Android app folder
+      - name: Create Capacitor project and enable Termux HTTP + Mic
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Saathi" "com.ankit.saathi" --web-dir www
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+            cfg.server = { cleartext: true, androidScheme: "http" };
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
+          '
           npx cap add android
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/src/main/AndroidManifest.xml";
+            let s = fs.readFileSync(p, "utf8");
+            if (!s.includes("usesCleartextTraffic")) {
+              s = s.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
+            }
+            if (!s.includes("RECORD_AUDIO")) {
+              s = s.replace(
+                "<uses-permission android:name=\"android.permission.INTERNET\" />",
+                "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />"
+              );
+            }
+            fs.writeFileSync(p, s);
+          '
           npx cap sync android
 
       - name: Build Debug APK
