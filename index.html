@@ -532,6 +532,24 @@
             8 Built-in AI Agents • Custom Agent Builder • 8 AI Tools • 4 Agent Pipelines
           </p>
         </div>
+      
+      <div id="saathi-update-card" style="margin:16px 0;padding:16px;border-radius:16px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.3);color:#e2e8f0;font-family:inherit;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <span style="font-size:18px;">🔄</span>
+          <strong style="font-size:16px;color:#fff;">App Updates (Direct APK)</strong>
+        </div>
+        <p id="saathi-update-status" style="margin:0 0 12px 0;font-size:13px;color:#94a3b8;line-height:1.4;">
+          Check GitHub Releases for the latest auto-built SaathiAI APK.
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" id="saathi-check-update-btn" style="flex:1;min-width:140px;padding:10px 14px;border:none;border-radius:12px;background:linear-gradient(135deg,#06b6d4,#3b82f6);color:#fff;font-weight:600;font-size:14px;cursor:pointer;">
+            🔄 Check for Update
+          </button>
+          <a id="saathi-download-apk-link" href="https://github.com/ankitdhakal3333333-ai/Saathi/releases/download/latest/app-debug.apk" target="_blank" rel="noopener" style="flex:1;min-width:140px;text-align:center;text-decoration:none;padding:10px 14px;border-radius:12px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.4);color:#7dd3fc;font-weight:600;font-size:14px;box-sizing:border-box;">
+            ⬇️ Download APK
+          </a>
+        </div>
+      </div>
       </section>
     </main>
 
@@ -573,5 +591,31 @@
 
   <div id="toast" class="toast"></div>
   <script src="app.js"></script>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('saathi-check-update-btn');
+      const status = document.getElementById('saathi-update-status');
+      const dl = document.getElementById('saathi-download-apk-link');
+      if (!btn || !status) return;
+      btn.addEventListener('click', async () => {
+        status.textContent = 'Checking GitHub Releases...';
+        status.style.color = '#7dd3fc';
+        try {
+          const res = await fetch('https://api.github.com/repos/ankitdhakal3333333-ai/Saathi/releases/latest', { cache: 'no-store' });
+          if (!res.ok) throw new Error('No release published yet (HTTP ' + res.status + ')');
+          const data = await res.json();
+          const apk = (data.assets || []).find(a => a.name && a.name.endsWith('.apk'));
+          const dt = data.published_at ? new Date(data.published_at).toLocaleString() : 'Unknown time';
+          if (apk && dl) dl.href = apk.browser_download_url;
+          status.textContent = '✅ Latest: ' + (data.name || data.tag_name) + ' • Built: ' + dt;
+          status.style.color = '#4ade80';
+        } catch (err) {
+          status.textContent = '⚠️ ' + (err.message || 'Could not check updates');
+          status.style.color = '#fbbf24';
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
