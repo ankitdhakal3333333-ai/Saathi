@@ -1,0 +1,17 @@
+[
+  {
+    "date": "2026-12-25",
+    "category": "auto-learn",
+    "text": "Use the Google Generative AI SDK to integrate Gemini models into your Python scripts for intelligent text processing."
+  },
+  {
+    "date": "2026-12-25",
+    "category": "auto-learn",
+    "text": "Automate repetitive terminal tasks in Termux by creating shell scripts and scheduling them with the crond service."
+  },
+  {
+    "date": "2026-12-25",
+    "category": "auto-learn",
+    "text": "Master Android UI development by practicing ConstraintLayout to build responsive interfaces for various screen sizes."
+  }
+]
