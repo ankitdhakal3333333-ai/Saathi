@@ -419,12 +419,22 @@
       }
       contents.push({ role: 'user', parts: [{ text: userMessage }] });
 
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(geminiKey.trim())}`;
+      let finalSystemPrompt = systemPrompt;
+    try {
+      if (window.SathiMemory && typeof window.SathiMemory.list === "function") {
+        const mems = await window.SathiMemory.list();
+        if (Array.isArray(mems) && mems.length) {
+          const memText = mems.slice(0, 25).map((m) => `- [${m.category || "note"}] ${m.text}`).join("\n");
+          finalSystemPrompt = `${systemPrompt}\n\nLong-Term Memory (from SathiAI Memory Web Brain):\n${memText}`;
+        }
+      }
+    } catch {}
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(geminiKey.trim())}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
+          systemInstruction: { parts: [{ text: finalSystemPrompt }] },
           contents
         })
       });
