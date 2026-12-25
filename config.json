@@ -1,0 +1,15 @@
+{
+  "appName": "SathiAI",
+  "version": "1.5",
+  "statusMessage": "Dynamic Config connected from GitHub!",
+  "defaultLanguage": "Romanized Nepali (Nepanglish)",
+  "autoLearn": {
+    "enabled": true,
+    "topics": ["Android app development", "Termux automation", "Python scripting", "Gemini AI agents"]
+  },
+  "memoryTips": [
+    "Always reply concisely in Romanized Nepali unless asked otherwise.",
+    "For auto-coded widgets, use pure inline CSS (no Tailwind).",
+    "GitHub repo: ankitdhakal3333333-ai/Saathi (branch: main)."
+  ]
+}
