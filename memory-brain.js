@@ -206,6 +206,21 @@
         for (const tip of (cfg.memoryTips || [])) {
           if (tip && !existingSet.has(tip)) { await addMemory(tip, 'config', 'github'); added++; }
         }
+        try {
+          const mr = await fetch('https://raw.githubusercontent.com/ankitdhakal3333333-ai/Saathi/main/memory.json?t=' + Date.now(), { cache: 'no-store' });
+          if (mr.ok) {
+            const mlist = await mr.json();
+            if (Array.isArray(mlist)) {
+              for (const m of mlist) {
+                if (m && m.text && !existingSet.has(m.text)) {
+                  await addMemory(m.text, m.category || 'auto-learn', 'github');
+                  existingSet.add(m.text);
+                  added++;
+                }
+              }
+            }
+          }
+        } catch {}
         cfgStatus.textContent = '✅ Config v' + (cfg.version || '?') + ' synced! (+' + added + ' new tips)';
         cfgStatus.style.color = '#4ade80';
         render();
