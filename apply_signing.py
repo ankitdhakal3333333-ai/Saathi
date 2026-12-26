@@ -12,7 +12,8 @@ if "sathi-debug.jks" in s:
     print("SKIP: build.gradle already configured for sathi-debug.jks")
     raise SystemExit(0)
 
-block = """
+# 1) Add debug signingConfig directly inside android { ... }
+signing_block = """
     signingConfigs {
         debug {
             storeFile file("sathi-debug.jks")
@@ -22,17 +23,25 @@ block = """
         }
     }
 """
-m = re.search(r'\bandroid\s*\{', s)
-if not m:
+m_android = re.search(r'\bandroid\s*\{', s)
+if not m_android:
     raise SystemExit("ERROR: android { block not found in build.gradle")
 
-s = s[:m.end()] + block + s[m.end():]
-# Ensure debug buildType uses signingConfigs.debug
-if "buildTypes {" in s and "signingConfig signingConfigs.debug" not in s:
-    if re.search(r'\bdebug\s*\{', s):
-        s = re.sub(r'(\bdebug\s*\{)', r'\1\n            signingConfig signingConfigs.debug', s, count=1)
+# 2) Ensure buildTypes { debug { signingConfig signingConfigs.debug } }
+m_bt = re.search(r'\bbuildTypes\s*\{', s)
+if m_bt:
+    after_bt = s[m_bt.end():]
+    m_dbg = re.search(r'(\bdebug\s*\{)', after_bt)
+    if m_dbg:
+        pos = m_bt.end() + m_dbg.end()
+        s = s[:pos] + "\n            signingConfig signingConfigs.debug" + s[pos:]
     else:
-        s = s.replace("buildTypes {", "buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }", 1)
+        pos = m_bt.end()
+        s = s[:pos] + "\n        debug {\n            signingConfig signingConfigs.debug\n        }" + s[pos:]
+
+# Insert signingConfigs AFTER patching buildTypes so positions stay exact
+m_android = re.search(r'\bandroid\s*\{', s)
+s = s[:m_android.end()] + signing_block + s[m_android.end():]
 
 gradle.write_text(s, encoding="utf-8")
-print("OK: Explicitly configured signingConfigs.debug -> sathi-debug.jks!")
+print("OK: Cleanly configured signingConfigs.debug -> sathi-debug.jks!")
