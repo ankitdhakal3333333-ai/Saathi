@@ -440,6 +440,17 @@
 
     const useWebSearch = localStorage.getItem("sathiai_web_search_enabled") === "1";
     let universalSearchData = null;
+  if (window.SathiWebReader && window.SathiWebReader.isEnabled()) {
+    try {
+      const sathiUrlCtx = await window.SathiWebReader.buildContext(typeof userMessage === "string" ? userMessage : "");
+      if (sathiUrlCtx) {
+        finalSystemPrompt = `${finalSystemPrompt}\n\n${sathiUrlCtx}`;
+      }
+    } catch (sathiWrErr) {
+      console.warn("WebReader skipped:", sathiWrErr);
+    }
+  }
+
     if (useWebSearch && window.SathiWebSearch && typeof window.SathiWebSearch.search === "function") {
       try {
         universalSearchData = await window.SathiWebSearch.search(typeof userMessage === "string" ? userMessage : "");
