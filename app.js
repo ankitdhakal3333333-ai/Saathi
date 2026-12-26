@@ -438,19 +438,44 @@
       "gemini-2.5-flash"
     ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
+    const useWebSearch = localStorage.getItem("sathiai_web_search_enabled") === "1";
+    let universalSearchData = null;
+    if (useWebSearch && window.SathiWebSearch && typeof window.SathiWebSearch.search === "function") {
+      try {
+        universalSearchData = await window.SathiWebSearch.search(typeof userMessage === "string" ? userMessage : "");
+      } catch (wsErr) {
+        console.warn("Universal Web Search skipped:", wsErr);
+      }
+    }
+    const searchSystemPrompt = universalSearchData?.contextText
+      ? `${finalSystemPrompt}\n\nLive Web Search Results (${universalSearchData.provider}):\n${universalSearchData.contextText}`
+      : finalSystemPrompt;
+    const useGeminiNativeSearch = useWebSearch && !universalSearchData;
+
     let lastGeminiErr = null;
     for (const activeModel of sathiFallbackModels) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(geminiKey.trim())}`;
+      const reqBody = {
+        systemInstruction: { parts: [{ text: searchSystemPrompt }] },
+        contents
+      };
+      if (useGeminiNativeSearch) reqBody.tools = [{ google_search: {} }];
+
+      const sendOnce = (payload) => fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
       let res;
       try {
-        res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: finalSystemPrompt }] },
+        res = await sendOnce(reqBody);
+        if (!res.ok && useGeminiNativeSearch && res.status === 400) {
+          res = await sendOnce({
+            systemInstruction: { parts: [{ text: searchSystemPrompt }] },
             contents
-          })
-        });
+          });
+        }
       } catch (netErr) {
         lastGeminiErr = netErr;
         continue;
@@ -458,14 +483,24 @@
       if (!res.ok) {
         const errText = await res.text();
         lastGeminiErr = new Error(`Gemini API error (${res.status} on ${activeModel}): ${errText.slice(0, 180)}`);
-        if ([404, 429, 500, 502, 503, 504].includes(res.status)) {
-          continue;
-        }
+        if ([404, 429, 500, 502, 503, 504].includes(res.status)) continue;
         throw lastGeminiErr;
       }
       const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
-      if (text) return text;
+      let text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
+      if (text) {
+        let links = [];
+        if (universalSearchData?.links?.length) {
+          links = universalSearchData.links;
+        } else if (useGeminiNativeSearch) {
+          const chunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+          links = chunks.map((c) => c?.web).filter((w) => w && w.uri).slice(0, 4);
+        }
+        if (links.length) {
+          text += `\n\nSources:\n${links.map((w) => `- ${w.title || w.uri}: ${w.uri}`).join("\n")}`;
+        }
+        return text;
+      }
       lastGeminiErr = new Error(`Gemini (${activeModel}) returned an empty response.`);
     }
     throw lastGeminiErr || new Error("All Gemini fallback models failed.");
