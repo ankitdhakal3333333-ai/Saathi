@@ -309,7 +309,39 @@
       fab.type = "button";
       fab.title = "AI Prompt Builder";
       fab.textContent = "✨";
-      fab.style.cssText = "position:fixed;right:14px;bottom:76px;width:44px;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:linear-gradient(135deg,#4f46e5,#0ea5e9);color:#fff;font-size:19px;cursor:pointer;z-index:9999;box-shadow:0 6px 18px rgba(79,70,229,0.45);display:flex;align-items:center;justify-content:center;";
+      const savedPos = JSON.parse(localStorage.getItem("sathi_pb_fab_pos") || "null");
+      fab.style.cssText = "position:fixed;right:10px;bottom:210px;width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,0.25);background:linear-gradient(135deg,#4f46e5,#0ea5e9);color:#fff;font-size:17px;cursor:pointer;z-index:9999;box-shadow:0 6px 18px rgba(79,70,229,0.45);display:flex;align-items:center;justify-content:center;touch-action:none;opacity:0.92;";
+      if (savedPos && typeof savedPos.left === "number" && typeof savedPos.top === "number") {
+        fab.style.right = "auto";
+        fab.style.bottom = "auto";
+        fab.style.left = savedPos.left + "px";
+        fab.style.top = savedPos.top + "px";
+      }
+      let dragging = false, moved = false, startX = 0, startY = 0, origL = 0, origT = 0;
+      fab.addEventListener("pointerdown", (e) => {
+        dragging = true; moved = false;
+        const r = fab.getBoundingClientRect();
+        startX = e.clientX; startY = e.clientY; origL = r.left; origT = r.top;
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX, dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) > 6) moved = true;
+        if (!moved) return;
+        const nl = Math.max(4, Math.min(window.innerWidth - 42, origL + dx));
+        const nt = Math.max(60, Math.min(window.innerHeight - 90, origT + dy));
+        fab.style.right = "auto"; fab.style.bottom = "auto";
+        fab.style.left = nl + "px"; fab.style.top = nt + "px";
+      });
+      window.addEventListener("pointerup", () => {
+        if (!dragging) return;
+        dragging = false;
+        if (moved) {
+          const r = fab.getBoundingClientRect();
+          localStorage.setItem("sathi_pb_fab_pos", JSON.stringify({ left: Math.round(r.left), top: Math.round(r.top) }));
+        }
+      });
+      fab.addEventListener("click", (e) => { if (moved) { e.stopImmediatePropagation(); moved = false; } }, true);
       fab.addEventListener("click", openBuilder);
       document.body.appendChild(fab);
     }
