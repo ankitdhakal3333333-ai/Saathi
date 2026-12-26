@@ -75,7 +75,9 @@ jobs:
 
       - name: Generate Custom SathiAI App Icon
         run: python3 generate_icon.py
-          python3 apply_native_bg.py
+
+      - name: Apply Native Background Service (SathiBg)
+        run: python3 apply_native_bg.py
 
       - name: Restore Fixed Debug Keystore (if configured)
         env:

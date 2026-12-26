@@ -1,5 +1,12 @@
 (function () {
-  const getPlugin = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SathiBg) || null;
+  const getPlugin = () => {
+    if (!window.Capacitor) return null;
+    if (window.Capacitor.Plugins && window.Capacitor.Plugins.SathiBg) return window.Capacitor.Plugins.SathiBg;
+    if (typeof window.Capacitor.registerPlugin === "function") {
+      try { return window.Capacitor.registerPlugin("SathiBg"); } catch (_) {}
+    }
+    return null;
+  };
   const readKey = () => {
     const el = document.getElementById("geminiKey");
     if (el && el.value.trim()) return el.value.trim();
