@@ -454,6 +454,16 @@
     if (useWebSearch && window.SathiWebSearch && typeof window.SathiWebSearch.search === "function") {
       try {
         universalSearchData = await window.SathiWebSearch.search(typeof userMessage === "string" ? userMessage : "");
+      if (universalSearchData && window.SathiSearchExtractor && window.SathiSearchExtractor.isEnabled()) {
+        try {
+          const sathiExtractedCtx = await window.SathiSearchExtractor.extractFromSearchData(universalSearchData);
+          if (sathiExtractedCtx) {
+            finalSystemPrompt = `${finalSystemPrompt}\n\n${sathiExtractedCtx}`;
+          }
+        } catch (sathiSeErr) {
+          console.warn("SearchExtractor skipped:", sathiSeErr);
+        }
+      }
       } catch (wsErr) {
         console.warn("Universal Web Search skipped:", wsErr);
       }
