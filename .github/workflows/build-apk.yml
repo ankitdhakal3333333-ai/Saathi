@@ -86,6 +86,8 @@ jobs:
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             mkdir -p ~/.android
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/sathi-debug.jks
+            python3 apply_signing.py
             echo "OK: Using fixed keystore from GitHub Secrets"
           else
             echo "INFO: No ANDROID_KEYSTORE_BASE64 secret set; using default runner debug keystore"
