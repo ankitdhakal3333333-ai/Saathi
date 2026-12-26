@@ -40,7 +40,7 @@ jobs:
           mkdir -p www
           cp index.html styles.css app.js sw.js www/
           cp -f manifest.json www/ 2>/dev/null || true
-          cp -f web-search.js web-reader.js search-extractor.js prompt-builder.js ai-adapter.js plugin-triggers.js source-links.js www/ 2>/dev/null || true
+          cp -f web-search.js web-reader.js search-extractor.js prompt-builder.js ai-adapter.js plugin-triggers.js plugin-manager.js source-links.js www/ 2>/dev/null || true
           cp -f boot-hud.js www/ 2>/dev/null || true
           cp -f memory-brain.js config.json www/ 2>/dev/null || true
 
@@ -72,6 +72,21 @@ jobs:
             fs.writeFileSync(p, s);
           '
           npx cap sync android
+
+      - name: Generate Custom SathiAI App Icon
+        run: python3 generate_icon.py
+
+      - name: Restore Fixed Debug Keystore (if configured)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            mkdir -p ~/.android
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            echo "OK: Using fixed keystore from GitHub Secrets"
+          else
+            echo "INFO: No ANDROID_KEYSTORE_BASE64 secret set; using default runner debug keystore"
+          fi
 
       - name: Build Debug APK
         working-directory: android
