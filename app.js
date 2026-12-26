@@ -429,23 +429,46 @@
         }
       }
     } catch {}
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(geminiKey.trim())}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: finalSystemPrompt }] },
-          contents
-        })
-      });
+    const sathiFallbackModels = [
+      geminiModel || "gemini-flash-lite-latest",
+      "gemini-flash-lite-latest",
+      "gemini-2.5-flash-lite",
+      "gemini-2.0-flash-lite",
+      "gemini-flash-latest",
+      "gemini-2.5-flash"
+    ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+
+    let lastGeminiErr = null;
+    for (const activeModel of sathiFallbackModels) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(geminiKey.trim())}`;
+      let res;
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: finalSystemPrompt }] },
+            contents
+          })
+        });
+      } catch (netErr) {
+        lastGeminiErr = netErr;
+        continue;
+      }
       if (!res.ok) {
         const errText = await res.text();
-        throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 180)}`);
+        lastGeminiErr = new Error(`Gemini API error (${res.status} on ${activeModel}): ${errText.slice(0, 180)}`);
+        if ([404, 429, 500, 502, 503, 504].includes(res.status)) {
+          continue;
+        }
+        throw lastGeminiErr;
       }
       const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
-      if (!text) throw new Error('Gemini returned an empty response.');
-      return text;
+      const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
+      if (text) return text;
+      lastGeminiErr = new Error(`Gemini (${activeModel}) returned an empty response.`);
+    }
+    throw lastGeminiErr || new Error("All Gemini fallback models failed.");
     }
 
     if (provider === 'openai' && openaiKey.trim()) {
