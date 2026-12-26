@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.provider.Settings;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -25,22 +26,15 @@ import com.getcapacitor.annotation.PermissionCallback;
 public class SathiBgBridgePlugin extends Plugin {
     private void startBgServiceInternal(PluginCall call) {
         try {
-            Intent intent = new Intent(getContext(), SathiBgService.class);
-            intent.setAction(SathiBgService.ACTION_START);
+            Intent intent = new Intent(getContext(), SathiBgService.class).setAction(SathiBgService.ACTION_START);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(intent);
             else getContext().startService(intent);
-            JSObject ret = new JSObject();
-            ret.put("running", true);
-            call.resolve(ret);
-        } catch (Exception e) {
-            call.reject("Failed to start background service: " + e.getMessage());
-        }
+            call.resolve(new JSObject().put("running", true));
+        } catch (Exception e) { call.reject("Failed to start background service: " + e.getMessage()); }
     }
 
     @PermissionCallback
-    private void permCallback(PluginCall call) {
-        startBgServiceInternal(call);
-    }
+    private void permCallback(PluginCall call) { startBgServiceInternal(call); }
 
     @PluginMethod
     public void configure(PluginCall call) {
@@ -50,9 +44,7 @@ public class SathiBgBridgePlugin extends Plugin {
         if (call.hasOption("bridgeUrl")) ed.putString("bridgeUrl", call.getString("bridgeUrl", "http://127.0.0.1:8787/run"));
         if (call.hasOption("bridgeToken")) ed.putString("bridgeToken", call.getString("bridgeToken", "sathi-termux-1234"));
         ed.apply();
-        JSObject ret = new JSObject();
-        ret.put("ok", true);
-        call.resolve(ret);
+        call.resolve(new JSObject().put("ok", true));
     }
 
     @PluginMethod
@@ -67,36 +59,35 @@ public class SathiBgBridgePlugin extends Plugin {
     @PluginMethod
     public void listen(PluginCall call) {
         try {
-            Intent intent = new Intent(getContext(), SathiBgService.class);
-            intent.setAction(SathiBgService.ACTION_LISTEN);
+            Intent intent = new Intent(getContext(), SathiBgService.class).setAction(SathiBgService.ACTION_LISTEN);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(intent);
             else getContext().startService(intent);
-            JSObject ret = new JSObject();
-            ret.put("ok", true);
-            call.resolve(ret);
-        } catch (Exception e) {
-            call.reject("Failed to trigger mic: " + e.getMessage());
-        }
+            call.resolve(new JSObject().put("ok", true));
+        } catch (Exception e) { call.reject("Failed to trigger mic: " + e.getMessage()); }
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
         try {
-            Intent intent = new Intent(getContext(), SathiBgService.class);
-            intent.setAction(SathiBgService.ACTION_STOP);
-            getContext().startService(intent);
-            JSObject ret = new JSObject();
-            ret.put("running", false);
-            call.resolve(ret);
-        } catch (Exception e) {
-            call.reject("Failed to stop background service: " + e.getMessage());
-        }
+            getContext().startService(new Intent(getContext(), SathiBgService.class).setAction(SathiBgService.ACTION_STOP));
+            call.resolve(new JSObject().put("running", false));
+        } catch (Exception e) { call.reject("Failed to stop: " + e.getMessage()); }
     }
 
     @PluginMethod
     public void status(PluginCall call) {
-        JSObject ret = new JSObject();
-        ret.put("running", SathiBgService.isRunning);
-        call.resolve(ret);
+        call.resolve(new JSObject()
+            .put("running", SathiBgService.isRunning)
+            .put("accessibility", SathiAccessibilityService.isConnected()));
+    }
+
+    @PluginMethod
+    public void openAccessibility(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve(new JSObject().put("ok", true));
+        } catch (Exception e) { call.reject("Cannot open Accessibility: " + e.getMessage()); }
     }
 }

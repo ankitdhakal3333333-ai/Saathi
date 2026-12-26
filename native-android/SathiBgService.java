@@ -6,8 +6,12 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.RemoteInput;
 import android.app.Service;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Bundle;
@@ -46,8 +50,9 @@ public class SathiBgService extends Service {
 
     private Handler mainHandler;
     private SpeechRecognizer recognizer;
-    private String lastTitle = "SathiAI Background";
-    private String lastStatus = "Ready — tap 💬 Command or 🎤 Listen";
+    private final SathiGoalRunner goalRunner = new SathiGoalRunner();
+    private String lastTitle = "SathiAI Jarvis Background";
+    private String lastStatus = "Ready — 💬 Command, 🎤 Listen, or 'goal: <task>'";
 
     @Override
     public void onCreate() {
@@ -61,6 +66,7 @@ public class SathiBgService extends Service {
         String action = intent != null ? intent.getAction() : ACTION_START;
 
         if (ACTION_STOP.equals(action)) {
+            goalRunner.cancel();
             stopListening();
             isRunning = false;
             stopForeground(true);
@@ -71,11 +77,8 @@ public class SathiBgService extends Service {
         isRunning = true;
         Notification notif = buildNotification(lastTitle, lastStatus);
         if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-            } catch (Exception e) {
-                startForeground(NOTIF_ID, notif);
-            }
+            try { startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE); }
+            catch (Exception e) { startForeground(NOTIF_ID, notif); }
         } else {
             startForeground(NOTIF_ID, notif);
         }
@@ -86,9 +89,7 @@ public class SathiBgService extends Service {
             Bundle remote = RemoteInput.getResultsFromIntent(intent);
             if (remote != null) {
                 CharSequence typed = remote.getCharSequence(KEY_REPLY_TEXT);
-                if (typed != null && typed.length() > 0) {
-                    handleCommand(typed.toString().trim());
-                }
+                if (typed != null && typed.length() > 0) handleCommand(typed.toString().trim());
             }
         }
         return START_STICKY;
@@ -96,12 +97,8 @@ public class SathiBgService extends Service {
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID,
-                    "SathiAI Background Assistant",
-                    NotificationManager.IMPORTANCE_LOW
-            );
-            ch.setDescription("Voice and message commands from any app");
+            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "SathiAI Background Assistant", NotificationManager.IMPORTANCE_LOW);
+            ch.setDescription("Jarvis voice, message, screen reader & multi-step goal agent");
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);
         }
@@ -111,27 +108,18 @@ public class SathiBgService extends Service {
         int immFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         int mutFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
 
-        Intent openIntent = new Intent(this, MainActivity.class);
-        PendingIntent openPi = PendingIntent.getActivity(this, 1, openIntent, immFlags);
-
-        Intent listenIntent = new Intent(this, SathiBgService.class).setAction(ACTION_LISTEN);
-        PendingIntent listenPi = PendingIntent.getService(this, 2, listenIntent, immFlags);
-
-        Intent cmdIntent = new Intent(this, SathiBgService.class).setAction(ACTION_COMMAND);
-        PendingIntent cmdPi = PendingIntent.getService(this, 4, cmdIntent, mutFlags);
+        PendingIntent openPi = PendingIntent.getActivity(this, 1, new Intent(this, MainActivity.class), immFlags);
+        PendingIntent listenPi = PendingIntent.getService(this, 2, new Intent(this, SathiBgService.class).setAction(ACTION_LISTEN), immFlags);
+        PendingIntent cmdPi = PendingIntent.getService(this, 4, new Intent(this, SathiBgService.class).setAction(ACTION_COMMAND), mutFlags);
+        PendingIntent stopPi = PendingIntent.getService(this, 3, new Intent(this, SathiBgService.class).setAction(ACTION_STOP), immFlags);
 
         RemoteInput remoteInput = new RemoteInput.Builder(KEY_REPLY_TEXT)
-                .setLabel("Java/Kotlin, build apk, $ cmd, or ask...")
+                .setLabel("Ask, goal: <task>, click/open, Java/Kotlin, $ cmd...")
                 .build();
 
         Notification.Action replyAction = new Notification.Action.Builder(
-                android.R.drawable.ic_menu_send,
-                "💬 Command",
-                cmdPi
+                android.R.drawable.ic_menu_send, "💬 Command", cmdPi
         ).addRemoteInput(remoteInput).build();
-
-        Intent stopIntent = new Intent(this, SathiBgService.class).setAction(ACTION_STOP);
-        PendingIntent stopPi = PendingIntent.getService(this, 3, stopIntent, immFlags);
 
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID)
@@ -156,11 +144,20 @@ public class SathiBgService extends Service {
         if (nm != null) nm.notify(NOTIF_ID, buildNotification(title, text));
     }
 
+    private void copyToClipboard(String text) {
+        mainHandler.post(() -> {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("SathiAI", text));
+            } catch (Exception ignored) {}
+        });
+    }
+
     private void startListening() {
         mainHandler.post(() -> {
             try {
                 if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                    updateStatus("SathiAI Mic", "SpeechRecognizer unavailable on device");
+                    updateStatus("SathiAI Mic", "SpeechRecognizer unavailable");
                     return;
                 }
                 stopListening();
@@ -174,7 +171,6 @@ public class SathiBgService extends Service {
                     @Override public void onError(int error) { updateStatus("SathiAI Mic", "Mic error (" + error + "). Tap 🎤 again."); }
                     @Override public void onPartialResults(Bundle partialResults) {}
                     @Override public void onEvent(int eventType, Bundle params) {}
-
                     @Override
                     public void onResults(Bundle results) {
                         ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
@@ -202,6 +198,28 @@ public class SathiBgService extends Service {
         });
     }
 
+    private boolean openAppByName(String rawName) {
+        String n = rawName.toLowerCase(Locale.US).trim();
+        String pkg = null;
+        if (n.contains("termux")) pkg = "com.termux";
+        else if (n.contains("acode")) pkg = "com.foxdebug.acode";
+        else if (n.contains("chrome")) pkg = "com.android.chrome";
+        else if (n.contains("youtube")) pkg = "com.google.android.youtube";
+        else if (n.contains("whatsapp")) pkg = "com.whatsapp";
+        else if (n.contains("settings")) pkg = "com.android.settings";
+        else if (n.contains("github")) pkg = "com.github.android";
+        else if (n.contains("saathi") || n.contains("sathi")) pkg = getPackageName();
+        else if (n.contains(".")) pkg = n;
+        if (pkg == null) return false;
+        Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launch);
+            return true;
+        }
+        return false;
+    }
+
     private String readStream(InputStream is) throws Exception {
         if (is == null) return "";
         BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
@@ -222,94 +240,73 @@ public class SathiBgService extends Service {
         conn.setRequestProperty("Authorization", "Bearer " + bridgeToken);
         conn.setRequestProperty("X-Bridge-Token", bridgeToken);
         conn.setDoOutput(true);
-        JSONObject body = new JSONObject();
-        body.put("command", cmd);
-        body.put("cmd", cmd);
-        try (OutputStream os = conn.getOutputStream()) {
-            os.write(body.toString().getBytes(StandardCharsets.UTF_8));
-        }
+        JSONObject body = new JSONObject().put("command", cmd).put("cmd", cmd);
+        try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
         int code = conn.getResponseCode();
         String resp = readStream(code >= 400 ? conn.getErrorStream() : conn.getInputStream());
         conn.disconnect();
         if (code < 200 || code >= 300) throw new Exception("Bridge HTTP " + code);
         try {
             JSONObject obj = new JSONObject(resp);
-            String out = obj.optString("output", obj.optString("stdout", resp));
-            return out.trim();
-        } catch (Exception e) {
-            return resp;
-        }
+            return obj.optString("output", obj.optString("stdout", resp)).trim();
+        } catch (Exception e) { return resp; }
     }
 
-    private String discoverGeminiModel(String apiKey) throws Exception {
-        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models?key=" + URLEncoder.encode(apiKey, "UTF-8"));
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setConnectTimeout(8000);
-        conn.setReadTimeout(10000);
-        int code = conn.getResponseCode();
-        String resp = readStream(code >= 400 ? conn.getErrorStream() : conn.getInputStream());
-        conn.disconnect();
-        if (code != 200) throw new Exception("Models HTTP " + code);
-        JSONArray models = new JSONObject(resp).optJSONArray("models");
-        String best = "gemini-flash-lite-latest";
-        double bestScore = -1;
-        if (models != null) {
-            for (int i = 0; i < models.length(); i++) {
-                JSONObject m = models.getJSONObject(i);
-                JSONArray methods = m.optJSONArray("supportedGenerationMethods");
-                if (methods == null || !methods.toString().contains("generateContent")) continue;
-                String name = m.optString("name", "").replace("models/", "").trim();
-                String low = name.toLowerCase(Locale.US);
-                if (!low.contains("gemini") || low.contains("embedding") || low.contains("imagen") || low.contains("veo") || low.contains("tts")) continue;
-                double score = low.contains("flash-lite") ? 300 : (low.contains("flash") ? 200 : 100);
-                if (low.contains("3.5")) score += 3.5;
-                else if (low.contains("3.0") || low.contains("3-")) score += 3.0;
-                else if (low.contains("2.5")) score += 2.5;
-                if (score > bestScore) { bestScore = score; best = name; }
-            }
-        }
-        return best;
-    }
-
-    private String askGemini(String apiKey, String prompt) throws Exception {
-        String[] tryModels = new String[] { discoverGeminiModel(apiKey), "gemini-flash-lite-latest", "gemini-flash-latest" };
+    private String askGemini(String apiKey, String sysPrompt, String userPrompt) throws Exception {
+        String best = SathiModelCache.getBestModel(this, apiKey);
+        String[] tryModels = new String[] { best, "gemini-flash-lite-latest", "gemini-flash-latest" };
         String lastErr = "No model responded";
         for (String model : tryModels) {
             URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + URLEncoder.encode(model, "UTF-8") + ":generateContent?key=" + URLEncoder.encode(apiKey, "UTF-8"));
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(25000);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(22000);
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setDoOutput(true);
-
-            JSONObject sysPart = new JSONObject().put("text", "You are SathiAI Background Assistant. Be concise and practical. Support Java, Kotlin, Python, JS, HTML, Android, Termux, and general tasks. Reply in Nepanglish unless asked otherwise.");
-            JSONObject userPart = new JSONObject().put("text", prompt);
             JSONObject body = new JSONObject();
-            body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(sysPart)));
-            body.put("contents", new JSONArray().put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(userPart))));
-
-            try (OutputStream os = conn.getOutputStream()) {
-                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
-            }
+            body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sysPrompt))));
+            body.put("contents", new JSONArray().put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", userPrompt)))));
+            try (OutputStream os = conn.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
             int code = conn.getResponseCode();
             String resp = readStream(code >= 400 ? conn.getErrorStream() : conn.getInputStream());
             conn.disconnect();
             if (code == 200) {
-                JSONObject json = new JSONObject(resp);
-                JSONArray cands = json.optJSONArray("candidates");
+                JSONArray cands = new JSONObject(resp).optJSONArray("candidates");
                 if (cands != null && cands.length() > 0) {
                     JSONArray parts = cands.getJSONObject(0).getJSONObject("content").optJSONArray("parts");
-                    if (parts != null && parts.length() > 0) {
-                        return parts.getJSONObject(0).optString("text", "").trim();
-                    }
+                    if (parts != null && parts.length() > 0) return parts.getJSONObject(0).optString("text", "").trim();
                 }
             } else {
                 lastErr = "HTTP " + code;
+                if (code == 404) SathiModelCache.invalidate(this);
                 if (code == 401 || code == 403) break;
             }
         }
         throw new Exception(lastErr);
+    }
+
+    private String executeActionLine(String answer, String bridgeUrl, String bridgeToken) {
+        if (answer == null || !answer.startsWith("ACTION:")) return answer;
+        int nl = answer.indexOf('\n');
+        String first = (nl >= 0 ? answer.substring(0, nl) : answer).replace("ACTION:", "").trim();
+        String rest = nl >= 0 ? answer.substring(nl + 1).trim() : "";
+        SathiAccessibilityService acc = SathiAccessibilityService.instance;
+        String note = "";
+        if (first.startsWith("OPEN|")) note = openAppByName(first.substring(5).trim()) ? "Opened app" : "App not found";
+        else if (first.startsWith("TERMUX|")) {
+            try { note = "Termux: " + runTermuxBridge(bridgeUrl, bridgeToken, first.substring(7).trim()); }
+            catch (Exception e) { note = "Bridge offline: " + e.getMessage(); }
+        } else if (acc == null) note = "Enable Accessibility (Screen Reader)";
+        else if (first.startsWith("CLICK|")) note = acc.clickByText(first.substring(6).trim()) ? "Clicked" : "Button not found";
+        else if (first.startsWith("TYPE|")) note = acc.typeIntoFocused(first.substring(5).trim()) ? "Typed" : "No focused input";
+        else if (first.startsWith("PASTE|")) note = acc.pasteIntoFocused(this, first.substring(6).trim()) ? "Pasted" : "Copied to clipboard";
+        else if (first.equals("SCROLL_DOWN")) note = acc.scroll(true) ? "Scrolled down" : "Cannot scroll";
+        else if (first.equals("SCROLL_UP")) note = acc.scroll(false) ? "Scrolled up" : "Cannot scroll";
+        else if (first.equals("BACK")) note = acc.goBack() ? "Back" : "Back failed";
+        else if (first.equals("HOME")) note = acc.goHome() ? "Home" : "Home failed";
+        else note = first;
+        return (note + (rest.isEmpty() ? "" : "\n" + rest)).trim();
     }
 
     private void handleCommand(String raw) {
@@ -317,11 +314,50 @@ public class SathiBgService extends Service {
         String apiKey = prefs.getString("geminiKey", "").trim();
         String bridgeUrl = prefs.getString("bridgeUrl", "http://127.0.0.1:8787/run").trim();
         String bridgeToken = prefs.getString("bridgeToken", "sathi-termux-1234").trim();
-
         String low = raw.toLowerCase(Locale.US).trim();
-        String shellCmd = null;
-        String label = null;
+        SathiAccessibilityService acc = SathiAccessibilityService.instance;
 
+        // 0) Long-term multi-step Goal Runner
+        if (low.startsWith("goal:") || low.startsWith("task:")) {
+            if (apiKey.isEmpty()) { updateStatus("SathiAI Jarvis", "⚠️ Sync API Key first!"); return; }
+            String goal = raw.substring(raw.indexOf(':') + 1).trim();
+            goalRunner.runGoal(goal, 8, new SathiGoalRunner.Callback() {
+                @Override public void onStatus(String title, String body) { updateStatus(title, body); }
+                @Override public String askNextStep(String g, int step, int maxSteps, String screen, String history) throws Exception {
+                    String sys = "You are SathiAI Autonomous Android Agent. Return EXACTLY ONE line: " +
+                            "ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app> OR ACTION: TERMUX|<cmd> OR DONE:<short summary>.";
+                    String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
+                    return askGemini(apiKey, sys, prompt);
+                }
+                @Override public String executeActionLine(String line) {
+                    return SathiBgService.this.executeActionLine(line, bridgeUrl, bridgeToken);
+                }
+            });
+            return;
+        }
+
+        // 1) Instant direct Android navigation & screen actions
+        if (low.startsWith("open ")) { updateStatus(openAppByName(raw.substring(5).trim()) ? "🚀 Opened" : "⚠️ Not found", raw.substring(5).trim()); return; }
+        if (low.equals("back")) { updateStatus(acc != null && acc.goBack() ? "✅ Back" : "⚠️ Screen Reader OFF", ""); return; }
+        if (low.equals("home")) { updateStatus(acc != null && acc.goHome() ? "✅ Home" : "⚠️ Screen Reader OFF", ""); return; }
+        if (low.equals("recents")) { updateStatus(acc != null && acc.openRecents() ? "✅ Recents" : "⚠️ Screen Reader OFF", ""); return; }
+        if (low.equals("scroll down")) { updateStatus(acc != null && acc.scroll(true) ? "✅ Scrolled down" : "⚠️ Screen Reader OFF", ""); return; }
+        if (low.equals("scroll up")) { updateStatus(acc != null && acc.scroll(false) ? "✅ Scrolled up" : "⚠️ Screen Reader OFF", ""); return; }
+        if (low.startsWith("click ") || low.startsWith("tap ")) {
+            String t = raw.substring(raw.indexOf(' ') + 1).trim();
+            updateStatus(acc != null && acc.clickByText(t) ? "✅ Clicked" : "⚠️ Click failed", t); return;
+        }
+        if (low.startsWith("type ")) {
+            String t = raw.substring(5).trim();
+            updateStatus(acc != null && acc.typeIntoFocused(t) ? "✅ Typed" : "⚠️ Type failed", t); return;
+        }
+        if (low.startsWith("paste ")) {
+            String t = raw.substring(6).trim();
+            updateStatus(acc != null && acc.pasteIntoFocused(this, t) ? "✅ Pasted" : "📋 Copied to Clipboard", t); return;
+        }
+
+        // 2) Termux / APK Build commands
+        String shellCmd = null, label = null;
         if (raw.startsWith("$ ") || low.startsWith("termux ")) {
             label = "Termux Cmd";
             shellCmd = raw.startsWith("$ ") ? raw.substring(2).trim() : raw.substring(7).trim();
@@ -335,60 +371,61 @@ public class SathiBgService extends Service {
             label = "Git Pull";
             shellCmd = "cd ~/Saathi && git pull --rebase && git status -s";
         }
-
         if (shellCmd != null) {
-            final String fCmd = shellCmd;
-            final String fLabel = label;
+            final String fCmd = shellCmd, fLabel = label;
             updateStatus("⏳ " + fLabel, "$ " + fCmd);
             new Thread(() -> {
                 try {
                     String out = runTermuxBridge(bridgeUrl, bridgeToken, fCmd);
                     if (out.length() > 700) out = out.substring(0, 700) + "...";
                     updateStatus("✅ " + fLabel, out.isEmpty() ? "Done!" : out);
-                } catch (Exception e) {
-                    updateStatus("❌ " + fLabel, "Bridge offline: " + e.getMessage());
-                }
+                } catch (Exception e) { updateStatus("❌ " + fLabel, "Bridge offline: " + e.getMessage()); }
             }).start();
             return;
         }
 
-        // General AI / Java / Kotlin / Coding task
+        // 3) Fast Screen-Aware Jarvis AI + Clipboard Auto-Copy/Paste + Termux Auto-Save
+        String screenSnapshot = acc != null ? acc.getScreenSnapshot(2500) : "";
         if (apiKey.isEmpty()) {
-            updateStatus("SathiAI Background", "⚠️ API key sync gara: Settings → Background Assistant → Save & Sync!");
+            updateStatus(screenSnapshot.isEmpty() ? "SathiAI Jarvis" : "👁️ Screen Text",
+                    screenSnapshot.isEmpty() ? "⚠️ Sync API Key in Settings → Background Assistant" : screenSnapshot.substring(0, Math.min(800, screenSnapshot.length())));
             return;
         }
 
-        updateStatus("⏳ Thinking...", raw);
+        updateStatus(screenSnapshot.isEmpty() ? "⚡ Thinking..." : "👁️ Screen + AI...", raw);
         new Thread(() -> {
             try {
-                String answer = askGemini(apiKey, raw);
-                // If user asked for code, best-effort save to Termux ~/SathiWork/
-                if (low.matches(".*(java|kotlin|python|code|script|html|class|program|function).*")) {
+                String sys = "You are SathiAI Jarvis Background Assistant on Android. Be fast, concise, and practical. Reply in Nepanglish unless asked otherwise. " +
+                        "If user requests an immediate phone action, put ONE line at top: ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app> OR ACTION: TERMUX|<cmd>.";
+                String prompt = screenSnapshot.isEmpty() ? raw : ("USER COMMAND: " + raw + "\n\nCURRENT SCREEN:\n" + screenSnapshot);
+                String answer = executeActionLine(askGemini(apiKey, sys, prompt), bridgeUrl, bridgeToken);
+
+                boolean isCode = low.matches(".*(java|kotlin|python|code|script|html|class|program|function).*");
+                if (isCode) {
+                    copyToClipboard(answer);
                     try {
                         String ext = low.contains("kotlin") ? "kt" : (low.contains("java") ? "java" : (low.contains("python") ? "py" : (low.contains("html") ? "html" : "txt")));
                         String fname = "sathi_" + (System.currentTimeMillis() / 1000) + "." + ext;
                         String b64 = android.util.Base64.encodeToString(answer.getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
                         runTermuxBridge(bridgeUrl, bridgeToken, "mkdir -p ~/SathiWork && echo '" + b64 + "' | base64 -d > ~/SathiWork/" + fname);
-                        answer = "[Saved: ~/SathiWork/" + fname + "]\n" + answer;
-                    } catch (Exception ignored) {}
+                        answer = "[📋 Copied + Saved ~/SathiWork/" + fname + "]\n" + answer;
+                    } catch (Exception ignored) {
+                        answer = "[📋 Copied to Clipboard — paste in any app!]\n" + answer;
+                    }
                 }
                 if (answer.length() > 900) answer = answer.substring(0, 900) + "...";
-                updateStatus("✨ SathiAI Reply", answer);
-            } catch (Exception e) {
-                updateStatus("❌ AI Error", e.getMessage());
-            }
+                updateStatus("✨ Jarvis Reply", answer);
+            } catch (Exception e) { updateStatus("❌ AI Error", e.getMessage()); }
         }).start();
     }
 
     @Override
     public void onDestroy() {
+        goalRunner.cancel();
         stopListening();
         isRunning = false;
         super.onDestroy();
     }
 
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
+    @Override public IBinder onBind(Intent intent) { return null; }
 }

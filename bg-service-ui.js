@@ -35,7 +35,8 @@
         <button id="sathi-bg-stop" type="button" style="padding:8px;border-radius:8px;border:none;background:#dc2626;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">⏹ Stop</button>
       </div>
       <button id="sathi-bg-sync" type="button" style="width:100%;margin-top:6px;padding:7px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">🔑 Sync API Key & Termux Config to Background</button>
-      <div id="sathi-bg-msg" style="margin-top:8px;font-size:11px;opacity:0.8;">Code questions (Java/Kotlin/Python) auto-save to ~/SathiWork/ when Bridge is ON.</div>
+            <button id="sathi-bg-acc-btn" type="button" style="width:100%;margin-top:6px;padding:7px;border-radius:8px;border:none;background:#0f766e;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">👁️ Enable Screen Reader (Accessibility)</button>
+<div id="sathi-bg-msg" style="margin-top:8px;font-size:11px;opacity:0.8;">Code questions (Java/Kotlin/Python) auto-save to ~/SathiWork/ when Bridge is ON.</div>
     `;
     const anchor = document.getElementById("saathi-termux-router-card") || document.getElementById("saathi-source-links-card") || document.getElementById("saathi-update-card");
     if (anchor && anchor.parentNode === settings) anchor.after(card); else settings.appendChild(card);
@@ -74,6 +75,16 @@
       try { await syncConfig(pl); await pl.listen(); setRunning(true); msg.textContent = "🎤 Listening in background..."; }
       catch (e) { msg.textContent = "❌ " + (e.message || e); }
     });
+    
+    const accBtn = card.querySelector("#sathi-bg-acc-btn");
+    if (accBtn) {
+      accBtn.addEventListener("click", async () => {
+        const pl = getPlugin();
+        if (!pl || !pl.openAccessibility) { msg.textContent = "⚠️ Available only inside installed APK."; return; }
+        try { await pl.openAccessibility(); msg.textContent = "👉 Accessibility → SathiAI Screen Agent ON gara!"; }
+        catch (e) { msg.textContent = "❌ " + (e.message || e); }
+      });
+    }
     card.querySelector("#sathi-bg-stop").addEventListener("click", async () => {
       const pl = getPlugin();
       if (!pl) { msg.textContent = "⚠️ Available only inside installed APK."; return; }
