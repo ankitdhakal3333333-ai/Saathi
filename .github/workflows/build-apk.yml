@@ -40,7 +40,7 @@ jobs:
           mkdir -p www
           cp index.html styles.css app.js sw.js www/
           cp -f manifest.json www/ 2>/dev/null || true
-          cp -f web-search.js web-reader.js search-extractor.js prompt-builder.js www/ 2>/dev/null || true
+          cp -f web-search.js web-reader.js search-extractor.js prompt-builder.js ai-adapter.js www/ 2>/dev/null || true
           cp -f boot-hud.js www/ 2>/dev/null || true
           cp -f memory-brain.js config.json www/ 2>/dev/null || true
 
