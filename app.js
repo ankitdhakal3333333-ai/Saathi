@@ -429,58 +429,16 @@
         }
       }
     } catch {}
+    const sathiLiveModel = (typeof geminiModel === "string" ? geminiModel : "").replace(/^models\//i, "").trim();
     const sathiFallbackModels = [
-      geminiModel || "gemini-flash-lite-latest",
+      sathiLiveModel,
+      "gemini-3.5-flash-lite",
+      "gemini-3.5-flash",
       "gemini-flash-lite-latest",
-      "gemini-2.5-flash-lite",
-      "gemini-2.0-flash-lite",
       "gemini-flash-latest",
+      "gemini-2.5-flash-lite",
       "gemini-2.5-flash"
-    ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
-
-    const useWebSearch = localStorage.getItem("sathiai_web_search_enabled") === "1";
-    let universalSearchData = null;
-  if (window.SathiWebReader && window.SathiWebReader.isEnabled()) {
-    try {
-      const sathiUrlCtx = await window.SathiWebReader.buildContext(typeof userMessage === "string" ? userMessage : "");
-      if (sathiUrlCtx) {
-        finalSystemPrompt = `${finalSystemPrompt}\n\n${sathiUrlCtx}`;
-      }
-    } catch (sathiWrErr) {
-      console.warn("WebReader skipped:", sathiWrErr);
-    }
-  }
-
-    if (useWebSearch && window.SathiWebSearch && typeof window.SathiWebSearch.search === "function") {
-      try {
-        universalSearchData = await window.SathiWebSearch.search(typeof userMessage === "string" ? userMessage : "");
-      if (universalSearchData && window.SathiSearchExtractor && window.SathiSearchExtractor.isEnabled()) {
-        try {
-          const sathiExtractedCtx = await window.SathiSearchExtractor.extractFromSearchData(universalSearchData);
-          if (sathiExtractedCtx) {
-            finalSystemPrompt = `${finalSystemPrompt}\n\n${sathiExtractedCtx}`;
-          }
-        } catch (sathiSeErr) {
-          console.warn("SearchExtractor skipped:", sathiSeErr);
-        }
-      }
-      } catch (wsErr) {
-        console.warn("Universal Web Search skipped:", wsErr);
-      }
-    }
-    const searchSystemPrompt = universalSearchData?.contextText
-      ? `${finalSystemPrompt}\n\nLive Web Search Results (${universalSearchData.provider}):\n${universalSearchData.contextText}`
-      : finalSystemPrompt;
-    const useGeminiNativeSearch = useWebSearch && !universalSearchData;
-
-    let lastGeminiErr = null;
-    for (const activeModel of sathiFallbackModels) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(geminiKey.trim())}`;
-      const reqBody = {
-        systemInstruction: { parts: [{ text: searchSystemPrompt }] },
-        contents
-      };
-      if (useGeminiNativeSearch) reqBody.tools = [{ google_search: {} }];
+    ];
 
       const sendOnce = (payload) => fetch(url, {
         method: "POST",
@@ -1778,7 +1736,7 @@ To run real Linux/Python/Git commands on Android, switch Execution Mode to "Live
     document.getElementById('saveSettingsBtn').addEventListener('click', () => {
       state.settings.provider = document.getElementById('aiProvider').value;
       state.settings.geminiKey = document.getElementById('geminiKey').value.trim();
-      state.settings.geminiModel = document.getElementById('geminiModel').value.trim() || 'gemini-2.5-flash';
+      state.settings.geminiModel = document.getElementById('geminiModel').value.trim() || 'gemini-3.5-flash-lite';
       state.settings.openaiEndpoint = document.getElementById('openaiEndpoint').value.trim();
       state.settings.openaiKey = document.getElementById('openaiKey').value.trim();
       state.settings.openaiModel = document.getElementById('openaiModel').value.trim() || 'gpt-4o-mini';
