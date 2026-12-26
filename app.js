@@ -474,7 +474,43 @@
     const useGeminiNativeSearch = useWebSearch && !universalSearchData;
 
     let lastGeminiErr = null;
-    for (const activeModel of sathiFallbackModels) {
+    const sathiDynamicModels = await (async () => {
+      const out = [];
+      const liveInput = (document.getElementById("geminiModel")?.value || "").replace(/^models\//i, "").trim();
+      const savedModel = (typeof geminiModel === "string" ? geminiModel : "").replace(/^models\//i, "").trim();
+      if (liveInput) out.push(liveInput);
+      if (savedModel && !out.includes(savedModel)) out.push(savedModel);
+      try {
+        if (!window.__sathiLiveGeminiModels || (Date.now() - (window.__sathiLiveGeminiModelsAt || 0) > 600000)) {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey.trim())}`);
+          if (res.ok) {
+            const data = await res.json();
+            const cands = (data.models || [])
+              .filter((mod) => Array.isArray(mod.supportedGenerationMethods) && mod.supportedGenerationMethods.includes("generateContent"))
+              .map((mod) => String(mod.name || "").replace(/^models\//i, "").trim())
+              .filter((n) => n && /gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|aqa|robotics|computer-use|image-generation/i.test(n));
+            const score = (n) => {
+              const ver = (n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1];
+              const vNum = parseFloat(ver) || 0;
+              if (/flash-lite/i.test(n)) return 300 + vNum;
+              if (/flash/i.test(n)) return 200 + vNum;
+              return 100 + vNum;
+            };
+            cands.sort((x, y) => score(y) - score(x));
+            window.__sathiLiveGeminiModels = cands.slice(0, 8);
+            window.__sathiLiveGeminiModelsAt = Date.now();
+          }
+        }
+        (window.__sathiLiveGeminiModels || []).forEach((n) => {
+          if (n && !out.includes(n)) out.push(n);
+        });
+      } catch (_) {}
+      ["gemini-flash-lite-latest", "gemini-flash-latest"].forEach((n) => {
+        if (!out.includes(n)) out.push(n);
+      });
+      return out;
+    })();
+    for (const activeModel of sathiDynamicModels) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(geminiKey.trim())}`;
       const reqBody = {
         systemInstruction: { parts: [{ text: searchSystemPrompt }] },
@@ -1778,7 +1814,7 @@ To run real Linux/Python/Git commands on Android, switch Execution Mode to "Live
     document.getElementById('saveSettingsBtn').addEventListener('click', () => {
       state.settings.provider = document.getElementById('aiProvider').value;
       state.settings.geminiKey = document.getElementById('geminiKey').value.trim();
-      state.settings.geminiModel = document.getElementById('geminiModel').value.trim() || 'gemini-2.5-flash';
+      state.settings.geminiModel = document.getElementById('geminiModel').value.trim() || 'gemini-flash-lite-latest';
       state.settings.openaiEndpoint = document.getElementById('openaiEndpoint').value.trim();
       state.settings.openaiKey = document.getElementById('openaiKey').value.trim();
       state.settings.openaiModel = document.getElementById('openaiModel').value.trim() || 'gpt-4o-mini';
