@@ -7,11 +7,13 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 @CapacitorPlugin(
     name = "SathiBg",
@@ -21,6 +23,25 @@ import com.getcapacitor.annotation.Permission;
     }
 )
 public class SathiBgBridgePlugin extends Plugin {
+    private void startBgServiceInternal(PluginCall call) {
+        try {
+            Intent intent = new Intent(getContext(), SathiBgService.class);
+            intent.setAction(SathiBgService.ACTION_START);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(intent);
+            else getContext().startService(intent);
+            JSObject ret = new JSObject();
+            ret.put("running", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Failed to start background service: " + e.getMessage());
+        }
+    }
+
+    @PermissionCallback
+    private void permCallback(PluginCall call) {
+        startBgServiceInternal(call);
+    }
+
     @PluginMethod
     public void configure(PluginCall call) {
         SharedPreferences prefs = getContext().getSharedPreferences(SathiBgService.PREFS_NAME, Context.MODE_PRIVATE);
@@ -36,20 +57,11 @@ public class SathiBgBridgePlugin extends Plugin {
 
     @PluginMethod
     public void start(PluginCall call) {
-        try {
-            if (Build.VERSION.SDK_INT >= 33) {
-                requestPermissionForAlias("notifications", call, "permCallback");
-            }
-            Intent intent = new Intent(getContext(), SathiBgService.class);
-            intent.setAction(SathiBgService.ACTION_START);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getContext().startForegroundService(intent);
-            else getContext().startService(intent);
-            JSObject ret = new JSObject();
-            ret.put("running", true);
-            call.resolve(ret);
-        } catch (Exception e) {
-            call.reject("Failed to start background service: " + e.getMessage());
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "permCallback");
+            return;
         }
+        startBgServiceInternal(call);
     }
 
     @PluginMethod
