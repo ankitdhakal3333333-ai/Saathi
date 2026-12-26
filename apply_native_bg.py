@@ -1,0 +1,38 @@
+import shutil
+from pathlib import Path
+
+pkg_dir = Path("android/app/src/main/java/com/ankit/saathi")
+pkg_dir.mkdir(parents=True, exist_ok=True)
+for fname in ("SathiBgService.java", "SathiBgBridgePlugin.java"):
+    shutil.copy2(Path("native-android") / fname, pkg_dir / fname)
+print("OK: Copied native Java files")
+
+ma = pkg_dir / "MainActivity.java"
+if ma.exists():
+    s = ma.read_text(encoding="utf-8")
+    if "SathiBgBridgePlugin" not in s:
+        if "import android.os.Bundle;" not in s:
+            s = s.replace("import com.getcapacitor.BridgeActivity;", "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;", 1)
+        if "public void onCreate(" in s:
+            s = s.replace("super.onCreate(savedInstanceState);", "registerPlugin(SathiBgBridgePlugin.class);\n        super.onCreate(savedInstanceState);", 1)
+        else:
+            s = s.replace("extends BridgeActivity {", "extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(SathiBgBridgePlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n", 1)
+        ma.write_text(s, encoding="utf-8")
+        print("OK: Patched MainActivity.java")
+
+mf = Path("android/app/src/main/AndroidManifest.xml")
+if mf.exists():
+    m = mf.read_text(encoding="utf-8")
+    for p in (
+        '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+        '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />',
+        '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+        '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+    ):
+        if p not in m:
+            m = m.replace("</manifest>", f"    {p}\n</manifest>", 1)
+    svc = '<service android:name=".SathiBgService" android:exported="false" android:foregroundServiceType="microphone" />'
+    if ".SathiBgService" not in m:
+        m = m.replace("</application>", f"        {svc}\n    </application>", 1)
+    mf.write_text(m, encoding="utf-8")
+    print("OK: Patched AndroidManifest.xml")
