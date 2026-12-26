@@ -2,6 +2,21 @@
   {
     "date": "2026-12-26",
     "category": "auto-learn",
+    "text": "Iterate on Gemini AI agent prompts by logging performance data to refine your system instructions."
+  },
+  {
+    "date": "2026-12-26",
+    "category": "auto-learn",
+    "text": "Use Termux cron jobs to automate background Python scripts for routine file management tasks."
+  },
+  {
+    "date": "2026-12-26",
+    "category": "auto-learn",
+    "text": "Build a simple Jetpack Compose screen daily to master Android's declarative UI patterns."
+  },
+  {
+    "date": "2026-12-26",
+    "category": "auto-learn",
     "text": "Leverage Gemini API's function calling to integrate intelligent decision-making into your Python automation scripts."
   },
   {
