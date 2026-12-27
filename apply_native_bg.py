@@ -66,6 +66,9 @@ try:
     _mp = _pl.Path("android/app/src/main/AndroidManifest.xml")
     if _mp.exists():
         _mx = _mp.read_text(encoding="utf-8")
+        if "SYSTEM_ALERT_WINDOW" not in _mx and "<application" in _mx:
+            _mx = _mx.replace("<application", '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <application', 1)
+            print("OK: Added SYSTEM_ALERT_WINDOW to AndroidManifest.xml")
         if "<queries>" not in _mx and "<application" in _mx:
             _q = """    <queries>
         <package android:name="com.termux" />
