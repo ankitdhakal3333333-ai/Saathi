@@ -367,11 +367,18 @@ public class SathiBgService extends Service {
 
         // 1) Instant direct Android navigation & screen actions
         if (low.startsWith("open ")) { updateStatus(openAppByName(raw.substring(5).trim()) ? "🚀 Opened" : "⚠️ Not found", raw.substring(5).trim()); return; }
-        if (low.equals("back")) { updateStatus(acc != null && acc.goBack() ? "✅ Back" : "⚠️ Screen Reader OFF", ""); return; }
-        if (low.equals("home")) { updateStatus(acc != null && acc.goHome() ? "✅ Home" : "⚠️ Screen Reader OFF", ""); return; }
-        if (low.equals("recents")) { updateStatus(acc != null && acc.openRecents() ? "✅ Recents" : "⚠️ Screen Reader OFF", ""); return; }
-        if (low.equals("scroll down")) { updateStatus(acc != null && acc.scroll(true) ? "✅ Scrolled down" : "⚠️ Screen Reader OFF", ""); return; }
-        if (low.equals("scroll up")) { updateStatus(acc != null && acc.scroll(false) ? "✅ Scrolled up" : "⚠️ Screen Reader OFF", ""); return; }
+        if (low.equals("read screen") || low.equals("screen")) {
+            if (acc == null) { updateStatus("⚠️ Screen Reader NOT bound", "Toggle Accessibility OFF->ON"); return; }
+            acc.dismissShade(); try { Thread.sleep(500); } catch (Exception ignored) {}
+            String snap = acc.getScreenSnapshot(600);
+            updateStatus("👁️ Screen Read", (snap == null || snap.trim().isEmpty()) ? "(empty/blocked window)" : snap);
+            return;
+        }
+        if (low.equals("back")) { updateStatus(acc == null ? "⚠️ Screen Reader NOT bound" : (acc.goBack() ? "✅ Back" : "⚠️ Back failed"), ""); return; }
+        if (low.equals("home")) { updateStatus(acc == null ? "⚠️ Screen Reader NOT bound" : (acc.goHome() ? "✅ Home" : "⚠️ Home failed"), ""); return; }
+        if (low.equals("recents")) { updateStatus(acc == null ? "⚠️ Screen Reader NOT bound" : (acc.openRecents() ? "✅ Recents" : "⚠️ Recents failed"), ""); return; }
+        if (low.equals("scroll down")) { updateStatus(acc == null ? "⚠️ Screen Reader NOT bound" : (acc.scroll(true) ? "✅ Scrolled down" : "⚠️ Scroll failed"), ""); return; }
+        if (low.equals("scroll up")) { updateStatus(acc == null ? "⚠️ Screen Reader NOT bound" : (acc.scroll(false) ? "✅ Scrolled up" : "⚠️ Scroll failed"), ""); return; }
         if (low.startsWith("click ") || low.startsWith("tap ")) {
             String t = raw.substring(low.startsWith("click ") ? 6 : 4).trim();
             if (acc != null) { acc.dismissShade(); try { Thread.sleep(450); } catch (Exception ignored) {} }

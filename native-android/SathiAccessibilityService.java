@@ -27,12 +27,12 @@ public class SathiAccessibilityService extends AccessibilityService {
         instance = this;
     }
 
-    @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) { if (instance == null) instance = this; }
     @Override public void onInterrupt() {}
 
     @Override
     public void onDestroy() {
-        instance = null;
+        if (instance == this) instance = null;
         super.onDestroy();
     }
 
