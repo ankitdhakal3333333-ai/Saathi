@@ -210,14 +210,44 @@ public class SathiBgService extends Service {
         else if (n.contains("github")) pkg = "com.github.android";
         else if (n.contains("saathi") || n.contains("sathi")) pkg = getPackageName();
         else if (n.contains(".")) pkg = n;
-        if (pkg == null) return false;
-        Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
-        if (launch != null) {
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(launch);
-            return true;
+
+        android.content.pm.PackageManager pm = getPackageManager();
+        Intent launch = null;
+        if (pkg != null) {
+            launch = pm.getLaunchIntentForPackage(pkg);
         }
-        return false;
+        if (launch == null) {
+            try {
+                Intent q = new Intent(Intent.ACTION_MAIN);
+                q.addCategory(Intent.CATEGORY_LAUNCHER);
+                java.util.List<android.content.pm.ResolveInfo> apps = pm.queryIntentActivities(q, 0);
+                for (android.content.pm.ResolveInfo ri : apps) {
+                    String appPkg = ri.activityInfo.packageName;
+                    String appLabel = String.valueOf(ri.loadLabel(pm)).toLowerCase(Locale.US);
+                    if ((pkg != null && appPkg.equals(pkg)) || appLabel.contains(n) || appPkg.toLowerCase(Locale.US).contains(n)) {
+                        launch = pm.getLaunchIntentForPackage(appPkg);
+                        if (launch != null) break;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        if (launch == null) {
+            return false;
+        }
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        try {
+            SathiAccessibilityService acc = SathiAccessibilityService.instance;
+            if (acc != null) acc.startActivity(launch);
+            else startActivity(launch);
+            return true;
+        } catch (Exception e) {
+            try {
+                startActivity(launch);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
     }
 
     private String readStream(InputStream is) throws Exception {
