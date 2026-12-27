@@ -2,6 +2,21 @@
   {
     "date": "2026-12-27",
     "category": "auto-learn",
+    "text": "Design Gemini AI agents by iteratively refining system prompts to handle specific, constrained tasks rather than broad objectives."
+  },
+  {
+    "date": "2026-12-27",
+    "category": "auto-learn",
+    "text": "Use Termux cron jobs to automate daily Python script execution for repetitive file management tasks on your mobile device."
+  },
+  {
+    "date": "2026-12-27",
+    "category": "auto-learn",
+    "text": "Master Android layout constraints by building one small UI component daily in Android Studio to improve your design proficiency."
+  },
+  {
+    "date": "2026-12-27",
+    "category": "auto-learn",
     "text": "Utilize the google-generativeai Python SDK to build custom agents that process and summarize local file content."
   },
   {
