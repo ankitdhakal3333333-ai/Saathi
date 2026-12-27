@@ -1,5 +1,13 @@
 package com.ankit.saathi;
 
+
+
+
+
+import android.os.Build;
+import android.graphics.Rect;
+import android.graphics.Path;
+import android.accessibilityservice.GestureDescription;
 import android.accessibilityservice.AccessibilityService;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -26,6 +34,29 @@ public class SathiAccessibilityService extends AccessibilityService {
     public void onDestroy() {
         instance = null;
         super.onDestroy();
+    }
+
+    
+    public boolean dismissShade() {
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                return performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+            }
+            return performGlobalAction(GLOBAL_ACTION_BACK);
+        } catch (Exception ignored) { return false; }
+    }
+
+    private boolean tapNodeCenter(AccessibilityNodeInfo node) {
+        if (Build.VERSION.SDK_INT < 24 || node == null) return false;
+        try {
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            if (r.isEmpty()) return false;
+            Path p = new Path();
+            p.moveTo(r.exactCenterX(), r.exactCenterY());
+            GestureDescription.StrokeDescription sd = new GestureDescription.StrokeDescription(p, 0, 70);
+            return dispatchGesture(new GestureDescription.Builder().addStroke(sd).build(), null, null);
+        } catch (Exception ignored) { return false; }
     }
 
     public static boolean isConnected() { return instance != null; }
@@ -82,7 +113,7 @@ public class SathiAccessibilityService extends AccessibilityService {
         if ((ts.contains(target) || ds.contains(target)) && node.isVisibleToUser()) {
             AccessibilityNodeInfo curr = node;
             for (int depth = 0; depth < 5 && curr != null; depth++) {
-                if (curr.isClickable()) return curr.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                if (curr.isClickable()) { if (curr.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true; return tapNodeCenter(curr); }
                 curr = curr.getParent();
             }
         }

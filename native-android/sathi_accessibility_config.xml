@@ -5,4 +5,4 @@
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
     android:notificationTimeout="150"
-    android:description="@string/app_name" />
+    android:description="@string/app_name"     android:canPerformGestures="true" />

@@ -58,3 +58,24 @@ if mf.exists():
         m = m.replace("</application>", f"{acc_svc}\n    </application>", 1)
     mf.write_text(m, encoding="utf-8")
     print("OK: Patched AndroidManifest.xml (BgService + AccessibilityService)")
+
+
+# SATHI_QUERIES_PATCH
+try:
+    import pathlib as _pl
+    _mp = _pl.Path("android/app/src/main/AndroidManifest.xml")
+    if _mp.exists():
+        _mx = _mp.read_text(encoding="utf-8")
+        if "<queries>" not in _mx and "<application" in _mx:
+            _q = """    <queries>
+        <package android:name="com.termux" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+    <application"""
+            _mp.write_text(_mx.replace("<application", _q, 1), encoding="utf-8")
+            print("OK: Added <queries> to AndroidManifest.xml")
+except Exception as _e:
+    print("WARN queries patch:", _e)

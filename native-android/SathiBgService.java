@@ -344,7 +344,8 @@ public class SathiBgService extends Service {
         if (low.equals("scroll down")) { updateStatus(acc != null && acc.scroll(true) ? "✅ Scrolled down" : "⚠️ Screen Reader OFF", ""); return; }
         if (low.equals("scroll up")) { updateStatus(acc != null && acc.scroll(false) ? "✅ Scrolled up" : "⚠️ Screen Reader OFF", ""); return; }
         if (low.startsWith("click ") || low.startsWith("tap ")) {
-            String t = raw.substring(raw.indexOf(' ') + 1).trim();
+            String t = raw.substring(low.startsWith("click ") ? 6 : 4).trim();
+            if (acc != null) { acc.dismissShade(); try { Thread.sleep(450); } catch (Exception ignored) {} }
             updateStatus(acc != null && acc.clickByText(t) ? "✅ Clicked" : "⚠️ Click failed", t); return;
         }
         if (low.startsWith("type ")) {
