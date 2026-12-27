@@ -295,8 +295,7 @@ public class SathiBgService extends Service {
         String note = "";
         if (first.startsWith("OPEN|")) note = openAppByName(first.substring(5).trim()) ? "Opened app" : "App not found";
         else if (first.startsWith("TERMUX|")) {
-            try { note = "Termux: " + runTermuxBridge(bridgeUrl, bridgeToken, first.substring(7).trim()); }
-            catch (Exception e) { note = "Bridge offline: " + e.getMessage(); }
+            note = "Standalone Jarvis mode (Termux Bridge disabled)";
         } else if (acc == null) note = "Enable Accessibility (Screen Reader)";
         else if (first.startsWith("CLICK|")) note = acc.clickByText(first.substring(6).trim()) ? "Clicked" : "Button not found";
         else if (first.startsWith("TYPE|")) note = acc.typeIntoFocused(first.substring(5).trim()) ? "Typed" : "No focused input";
@@ -325,7 +324,7 @@ public class SathiBgService extends Service {
                 @Override public void onStatus(String title, String body) { updateStatus(title, body); }
                 @Override public String askNextStep(String g, int step, int maxSteps, String screen, String history) throws Exception {
                     String sys = "You are SathiAI Autonomous Android Agent. Return EXACTLY ONE line: " +
-                            "ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app> OR ACTION: TERMUX|<cmd> OR DONE:<short summary>.";
+                            "ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app> OR DONE:<short summary>.";
                     String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
                     return askGemini(apiKey, sys, prompt);
                 }
@@ -357,33 +356,7 @@ public class SathiBgService extends Service {
             updateStatus(acc != null && acc.pasteIntoFocused(this, t) ? "✅ Pasted" : "📋 Copied to Clipboard", t); return;
         }
 
-        // 2) Termux / APK Build commands
-        String shellCmd = null, label = null;
-        if (raw.startsWith("$ ") || low.startsWith("termux ")) {
-            label = "Termux Cmd";
-            shellCmd = raw.startsWith("$ ") ? raw.substring(2).trim() : raw.substring(7).trim();
-        } else if (low.contains("build") && low.contains("apk")) {
-            label = "Build APK";
-            shellCmd = "cd ~/Saathi && gh workflow run build-apk.yml && sleep 1 && gh run list -L 2";
-        } else if (low.equals("status") || low.contains("build status")) {
-            label = "Build Status";
-            shellCmd = "cd ~/Saathi && gh run list -L 3";
-        } else if (low.equals("pull") || low.contains("git pull")) {
-            label = "Git Pull";
-            shellCmd = "cd ~/Saathi && git pull --rebase && git status -s";
-        }
-        if (shellCmd != null) {
-            final String fCmd = shellCmd, fLabel = label;
-            updateStatus("⏳ " + fLabel, "$ " + fCmd);
-            new Thread(() -> {
-                try {
-                    String out = runTermuxBridge(bridgeUrl, bridgeToken, fCmd);
-                    if (out.length() > 700) out = out.substring(0, 700) + "...";
-                    updateStatus("✅ " + fLabel, out.isEmpty() ? "Done!" : out);
-                } catch (Exception e) { updateStatus("❌ " + fLabel, "Bridge offline: " + e.getMessage()); }
-            }).start();
-            return;
-        }
+        // 2) Standalone mode: Termux Voice Router / Bridge detached
 
         // 3) Fast Screen-Aware Jarvis AI + Clipboard Auto-Copy/Paste + Termux Auto-Save
         String screenSnapshot = acc != null ? acc.getScreenSnapshot(2500) : "";
