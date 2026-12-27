@@ -2,6 +2,21 @@
   {
     "date": "2026-12-27",
     "category": "auto-learn",
+    "text": "Leverage the Google Generative AI SDK in Python to integrate Gemini API calls directly into your automation workflows."
+  },
+  {
+    "date": "2026-12-27",
+    "category": "auto-learn",
+    "text": "Use Termux cron jobs to execute recurring shell scripts that automate file syncing and system backups."
+  },
+  {
+    "date": "2026-12-27",
+    "category": "auto-learn",
+    "text": "Master Android ViewBinding to safely replace findViewById and reduce boilerplate code in your UI components."
+  },
+  {
+    "date": "2026-12-27",
+    "category": "auto-learn",
     "text": "Design Gemini AI agents by iteratively refining system prompts to handle specific, constrained tasks rather than broad objectives."
   },
   {
