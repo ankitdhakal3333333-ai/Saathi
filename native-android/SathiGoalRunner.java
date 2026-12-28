@@ -58,33 +58,60 @@ public class SathiGoalRunner {
                         return;
                     }
 
-                    String trimmed = reply.trim();
-                    if (trimmed.startsWith("DONE:")) {
+                    String rawReply = reply.trim();
+                    String thought = "";
+                    String actionBlock = "";
+                    String upper = rawReply.toUpperCase();
+                    int tIdx = upper.indexOf("THOUGHT:");
+                    int aIdx = upper.indexOf("ACTION:");
+                    int dIdx = upper.indexOf("DONE:");
+                    if (tIdx >= 0) {
+                        int tEnd = rawReply.indexOf('\n', tIdx);
+                        thought = (tEnd >= 0 ? rawReply.substring(tIdx + 8, tEnd) : rawReply.substring(tIdx + 8)).trim();
+                    }
+                    if (aIdx >= 0 && (dIdx < 0 || aIdx < dIdx)) {
+                        actionBlock = rawReply.substring(aIdx).trim();
+                    } else if (dIdx >= 0) {
+                        actionBlock = rawReply.substring(dIdx).trim();
+                    } else {
+                        actionBlock = rawReply;
+                    }
+
+                    if (!thought.isEmpty()) {
+                        String shortThought = thought.length() > 120 ? thought.substring(0, 120) + "..." : thought;
+                        cb.onStatus("💭 Step " + step + "/" + maxSteps, shortThought);
+                    }
+
+                    if (actionBlock.toUpperCase().startsWith("DONE:")) {
                         if (step == 1 && history.length() == 0) {
                             history.append("Step 1: Rejected premature DONE (must perform at least 1 real ACTION first).\n");
                             cb.onStatus("⚙️ Step 1/" + maxSteps, "Planning real action...");
                             Thread.sleep(600);
                             continue;
                         }
-                        cb.onStatus("✅ Goal Complete (" + step + "/" + maxSteps + ")", trimmed.substring(5).trim());
+                        cb.onStatus("✅ Goal Complete (" + step + "/" + maxSteps + ")", actionBlock.substring(5).trim());
                         cb.onFinished(goal, true);
                         return;
                     }
-                    if (!trimmed.startsWith("ACTION:")) {
+                    if (!actionBlock.toUpperCase().startsWith("ACTION:")) {
                         history.append("Step ").append(step).append(": Non-ACTION reply ignored.\n");
                         cb.onCheckpoint(goal, step + 1, trimHistory(history));
-                        cb.onStatus("⚙️ Step " + step + "/" + maxSteps, "Retrying with ACTION format...");
+                        cb.onStatus("⚙️ Step " + step + "/" + maxSteps, "Retrying with THOUGHT+ACTION format...");
                         Thread.sleep(600);
                         continue;
                     }
 
-                    String result = cb.executeActionLine(trimmed);
-                    String firstLine = trimmed.split("\n")[0];
+                    String result = cb.executeActionLine(actionBlock);
+                    String firstLine = actionBlock.split("\n")[0];
                     if (firstLine.length() > 140) firstLine = firstLine.substring(0, 140) + "...";
-                    history.append("Step ").append(step).append(": ").append(firstLine)
-                            .append(" -> ").append(result).append("\n");
+                    history.append("Step ").append(step);
+                    if (!thought.isEmpty()) {
+                        String tLog = thought.length() > 100 ? thought.substring(0, 100) + "..." : thought;
+                        history.append(" [Thought: ").append(tLog).append("]");
+                    }
+                    history.append(": ").append(firstLine).append(" -> ").append(result).append("\n");
                     cb.onCheckpoint(goal, step + 1, trimHistory(history));
-                    cb.onStatus("⚙️ Step " + step + "/" + maxSteps, result);
+                    cb.onStatus("⚙️ Step " + step + "/" + maxSteps, (thought.isEmpty() ? "" : "💭 ") + result);
                     Thread.sleep(1600);
                 }
                 cb.onCheckpoint(goal, maxSteps + 1, trimHistory(history));

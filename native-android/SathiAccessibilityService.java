@@ -144,6 +144,41 @@ public class SathiAccessibilityService extends AccessibilityService {
         } finally { try { root.recycle(); } catch (Exception ignored) {} }
     }
 
+    
+    public boolean appendTextIntoFocused(String text) {
+        if (text == null) return false;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return false;
+        AccessibilityNodeInfo target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (target == null) target = findEditableFocused(root);
+        if (target == null) return false;
+        try {
+            String existing = "";
+            if (!(android.os.Build.VERSION.SDK_INT >= 26 && target.isShowingHintText())) {
+                CharSequence cur = target.getText();
+                if (cur != null) existing = cur.toString();
+            }
+            android.os.Bundle args = new android.os.Bundle();
+            args.putCharSequence(
+                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                existing + text
+            );
+            return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private AccessibilityNodeInfo findEditableFocused(AccessibilityNodeInfo node) {
+        if (node == null) return null;
+        if (node.isEditable() && node.isFocused()) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo found = findEditableFocused(node.getChild(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     public boolean pasteIntoFocused(Context ctx, String text) {
         try {
             ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);

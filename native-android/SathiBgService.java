@@ -317,25 +317,49 @@ public class SathiBgService extends Service {
     }
 
     private String executeActionLine(String answer, String bridgeUrl, String bridgeToken) {
-        if (answer == null || !answer.startsWith("ACTION:")) return answer;
-        int nl = answer.indexOf('\n');
-        String first = (nl >= 0 ? answer.substring(0, nl) : answer).replace("ACTION:", "").trim();
-        String rest = nl >= 0 ? answer.substring(nl + 1).trim() : "";
+        if (answer == null) return "";
+        String trimmed = answer.trim();
+        if (!trimmed.toUpperCase().startsWith("ACTION:")) return trimmed;
+        String body = trimmed.substring(7).trim();
+        int nl = body.indexOf('\n');
+        String first = (nl >= 0 ? body.substring(0, nl) : body).trim();
+        String rest = nl >= 0 ? body.substring(nl + 1).trim() : "";
+        // Preserve full multi-line payload for text actions
+        boolean isTextAction = first.startsWith("APPEND|") || first.startsWith("TYPE|") || first.startsWith("PASTE|");
+        String cmd = isTextAction ? body : first;
+        String trailingNote = isTextAction ? "" : rest;
         SathiAccessibilityService acc = SathiAccessibilityService.instance;
         String note = "";
-        if (first.startsWith("OPEN|")) note = openAppByName(first.substring(5).trim()) ? "Opened app" : "App not found";
-        else if (first.startsWith("TERMUX|")) {
-            note = "Standalone Jarvis mode (Termux Bridge disabled)";
+        if (cmd.startsWith("OPEN|")) note = openAppByName(cmd.substring(5).trim()) ? "Opened app" : "App not found";
+        else if (cmd.startsWith("TERMUX|")) note = "Standalone Jarvis mode (Termux Bridge disabled)";
+        else if (cmd.equals("WAIT") || cmd.startsWith("WAIT|")) {
+            long ms = 1000;
+            if (cmd.startsWith("WAIT|")) {
+                try { ms = Long.parseLong(cmd.substring(5).trim()); } catch (Exception ignored) {}
+                ms = Math.max(200, Math.min(ms, 5000));
+            }
+            try { Thread.sleep(ms); } catch (Exception ignored) {}
+            note = "Waited " + ms + "ms";
         } else if (acc == null) note = "Enable Accessibility (Screen Reader)";
-        else if (first.startsWith("CLICK|")) note = acc.clickByText(first.substring(6).trim()) ? "Clicked" : "Button not found";
-        else if (first.startsWith("TYPE|")) note = acc.typeIntoFocused(first.substring(5).trim()) ? "Typed" : "No focused input";
-        else if (first.startsWith("PASTE|")) note = acc.pasteIntoFocused(this, first.substring(6).trim()) ? "Pasted" : "Copied to clipboard";
-        else if (first.equals("SCROLL_DOWN")) note = acc.scroll(true) ? "Scrolled down" : "Cannot scroll";
-        else if (first.equals("SCROLL_UP")) note = acc.scroll(false) ? "Scrolled up" : "Cannot scroll";
-        else if (first.equals("BACK")) note = acc.goBack() ? "Back" : "Back failed";
-        else if (first.equals("HOME")) note = acc.goHome() ? "Home" : "Home failed";
+        else if (cmd.startsWith("CLICK|")) note = acc.clickByText(cmd.substring(6).trim()) ? "Clicked" : "Button not found";
+        else if (cmd.startsWith("APPEND|")) {
+            String txt = cmd.substring(7).replace("\\n", "\n").replace("\\t", "\t");
+            boolean ok = acc.appendTextIntoFocused(txt);
+            if (!ok) ok = acc.pasteIntoFocused(this, txt);
+            String preview = txt.replace("\n", " ").trim();
+            if (preview.length() > 36) preview = preview.substring(0, 36) + "...";
+            note = ok ? "Typed: " + preview : "No focused input";
+        } else if (cmd.startsWith("TYPE|")) {
+            String txt = cmd.substring(5).replace("\\n", "\n").replace("\\t", "\t");
+            note = acc.typeIntoFocused(txt) ? "Typed" : "No focused input";
+        } else if (cmd.startsWith("PASTE|")) {
+            note = acc.pasteIntoFocused(this, cmd.substring(6)) ? "Pasted" : "Copied to clipboard";
+        } else if (cmd.equals("SCROLL_DOWN")) note = acc.scroll(true) ? "Scrolled down" : "Cannot scroll";
+        else if (cmd.equals("SCROLL_UP")) note = acc.scroll(false) ? "Scrolled up" : "Cannot scroll";
+        else if (cmd.equals("BACK")) note = acc.goBack() ? "Back" : "Back failed";
+        else if (cmd.equals("HOME")) note = acc.goHome() ? "Home" : "Home failed";
         else note = first;
-        return (note + (rest.isEmpty() ? "" : "\n" + rest)).trim();
+        return (note + (trailingNote.isEmpty() ? "" : "\n" + trailingNote)).trim();
     }
 
     private void handleCommand(String raw) {
@@ -368,7 +392,7 @@ public class SathiBgService extends Service {
                 @Override public void onStatus(String title, String body) { updateStatus(title, body); }
                 @Override public String askNextStep(String g, int step, int maxSteps, String screen, String history) throws Exception {
                     String sys = "You are SathiAI Long-Term Autonomous Android Coding Agent. NEVER return DONE on Step 1 before taking an ACTION. " +
-                            "For coding, prefer ACTION: PASTE|<clean runnable code without markdown backticks>. Return EXACTLY ONE line: " +
+                            "For coding, write step-by-step using ACTION: APPEND|<clean runnable code without markdown backticks>. Return EXACTLY ONE line: " +
                             "ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app> OR DONE:<short summary>.";
                     String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
                     return askGemini(apiKey, sys, prompt);
@@ -393,9 +417,14 @@ public class SathiBgService extends Service {
             goalRunner.runGoal(goal, 1, 25, "", new SathiGoalRunner.Callback() {
                 @Override public void onStatus(String title, String body) { updateStatus(title, body); }
                 @Override public String askNextStep(String g, int step, int maxSteps, String screen, String history) throws Exception {
-                    String sys = "You are SathiAI Long-Term Autonomous Android Coding Agent. NEVER return DONE on Step 1 before taking an ACTION. " +
-                            "Break big coding tasks into clean steps. For coding, prefer ACTION: PASTE|<clean runnable code without markdown backticks>. Return EXACTLY ONE line: " +
-                            "ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app> OR DONE:<short summary>.";
+                    String sys = "You are SathiAI Long-Term Autonomous Android Coding Agent. " +
+                            "ALWAYS think before acting and reply in EXACTLY this 2-part format:\n" +
+                            "THOUGHT: <1 short sentence analyzing the screen and planning your exact next step>\n" +
+                            "ACTION: <command>\n" +
+                            "NEVER return DONE on Step 1 before taking a real ACTION. " +
+                            "When writing code (e.g. in Acode), NEVER blindly dump the whole file with PASTE| in one shot. " +
+                            "Instead: open the editor, focus the input, and write step-by-step using ACTION: APPEND|<one line or small block>\\n (use \\n for newline, \\t for indent). " +
+                            "Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
                     String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
                     return askGemini(apiKey, sys, prompt);
                 }
