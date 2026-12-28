@@ -461,12 +461,9 @@ public class SathiBgService extends Service {
                 @Override public void onStatus(String title, String body) { updateStatus(title, body); }
                 @Override public String askNextStep(String g, int step, int maxSteps, String screen, String history) throws Exception {
                     String sys = "You are SathiAI Long-Term Autonomous Android Coding Agent. " +
-                            "ALWAYS think before acting and reply in EXACTLY this 2-part format:
-" +
-                            "THOUGHT: <1 short sentence analyzing the screen and planning your exact next step>
-" +
-                            "ACTION: <command>
-" +
+                            "ALWAYS think before acting and reply in EXACTLY this 2-part format:\n" +
+                            "THOUGHT: <1 short sentence analyzing the screen and planning your exact next step>\n" +
+                            "ACTION: <command>\n" +
                             "NEVER return DONE on Step 1 before taking a real ACTION. " +
                             "When writing code (e.g. in Acode), NEVER blindly dump the whole file with PASTE| in one shot. " +
                             "Instead: open the editor, focus the input, and write step-by-step using ACTION: APPEND|<one line or small block>\n (use \n for newline, \t for indent). " +
