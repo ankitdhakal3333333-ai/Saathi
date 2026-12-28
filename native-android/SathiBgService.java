@@ -316,6 +316,60 @@ public class SathiBgService extends Service {
         throw new Exception(lastErr);
     }
 
+    private String loadCodingSkills(boolean forceRefresh) {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        long lastTs = prefs.getLong("skills_cache_ts", 0L);
+        String cached = prefs.getString("skills_cache", "");
+        if (!forceRefresh && !cached.isEmpty() && (now - lastTs) < 21600000L) {
+            return cached;
+        }
+        String[] urls = new String[] {
+            "https://raw.githubusercontent.com/ankitdhakal3333333-ai/Saathi/main/.github/skills/saathi-coding-agent/SKILL.md",
+            "https://raw.githubusercontent.com/ankitdhakal3333333-ai/Saathi/main/.github/skills/saathi-native-android/SKILL.md",
+            "https://raw.githubusercontent.com/ankitdhakal3333333-ai/Saathi/main/.github/skills/saathi-auto-learn/SKILL.md"
+        };
+        StringBuilder out = new StringBuilder();
+        for (String u : urls) {
+            java.net.HttpURLConnection conn = null;
+            try {
+                conn = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                conn.setConnectTimeout(3000);
+                conn.setReadTimeout(4000);
+                conn.setRequestMethod("GET");
+                if (conn.getResponseCode() == 200) {
+                    java.io.BufferedReader br = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(conn.getInputStream(), "UTF-8")
+                    );
+                    StringBuilder body = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        body.append(line).append("\n");
+                    }
+                    br.close();
+                    String content = body.toString().trim();
+                    if (content.startsWith("---")) {
+                        int endFm = content.indexOf("---", 3);
+                        if (endFm > 0) content = content.substring(endFm + 3).trim();
+                    }
+                    if (!content.isEmpty()) {
+                        out.append(content).append("\n\n");
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        String result = out.toString().trim();
+        if (result.length() > 2200) result = result.substring(0, 2200);
+        if (!result.isEmpty()) {
+            prefs.edit().putString("skills_cache", result).putLong("skills_cache_ts", now).apply();
+            return result;
+        }
+        return cached;
+    }
+
     private String executeActionLine(String answer, String bridgeUrl, String bridgeToken) {
         if (answer == null) return "";
         String trimmed = answer.trim();
@@ -324,7 +378,6 @@ public class SathiBgService extends Service {
         int nl = body.indexOf('\n');
         String first = (nl >= 0 ? body.substring(0, nl) : body).trim();
         String rest = nl >= 0 ? body.substring(nl + 1).trim() : "";
-        // Preserve full multi-line payload for text actions
         boolean isTextAction = first.startsWith("APPEND|") || first.startsWith("TYPE|") || first.startsWith("PASTE|");
         String cmd = isTextAction ? body : first;
         String trailingNote = isTextAction ? "" : rest;
@@ -362,6 +415,8 @@ public class SathiBgService extends Service {
         return (note + (trailingNote.isEmpty() ? "" : "\n" + trailingNote)).trim();
     }
 
+
+
     private void handleCommand(String raw) {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String apiKey = prefs.getString("geminiKey", "").trim();
@@ -369,6 +424,20 @@ public class SathiBgService extends Service {
         String bridgeToken = prefs.getString("bridgeToken", "sathi-termux-1234").trim();
         String low = raw.toLowerCase(Locale.US).trim();
         SathiAccessibilityService acc = SathiAccessibilityService.instance;
+
+        // -1) Manual live GitHub SKILL.md refresh
+        if (low.equals("refresh skills") || low.equals("update skills") || low.equals("sync skills")) {
+            updateStatus("📚 Syncing Skills...", "Fetching SKILL.md files from GitHub...");
+            new Thread(() -> {
+                String skills = loadCodingSkills(true);
+                if (skills.isEmpty()) {
+                    updateStatus("⚠️ Skills Sync Failed", "Check internet or GitHub raw access.");
+                } else {
+                    updateStatus("✅ Skills Updated", "Loaded " + skills.length() + " chars from GitHub SKILL.md");
+                }
+            }).start();
+            return;
+        }
 
         // 0) Long-term multi-step Coding & Goal Runner (with pause/resume checkpoints)
         if (low.equals("stop") || low.equals("pause") || low.equals("cancel")) {
