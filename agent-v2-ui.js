@@ -1,0 +1,74 @@
+(function () {
+  if (document.getElementById('saathi-agent-v2-fab')) return;
+
+  const fab = document.createElement('button');
+  fab.id = 'saathi-agent-v2-fab';
+  fab.textContent = '🤖';
+  fab.title = 'Saathi Agent v2';
+  fab.style.cssText = 'position:fixed;right:14px;bottom:84px;z-index:9998;width:46px;height:46px;border-radius:50%;border:1px solid rgba(56,189,248,.55);background:rgba(15,23,42,.92);color:#fff;font-size:20px;box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer;';
+  document.body.appendChild(fab);
+
+  const panel = document.createElement('div');
+  panel.id = 'saathi-agent-v2-panel';
+  panel.style.cssText = 'display:none;position:fixed;right:14px;bottom:138px;left:14px;max-width:360px;margin-left:auto;z-index:9999;background:rgba(15,23,42,.96);border:1px solid rgba(56,189,248,.4);border-radius:16px;padding:12px;color:#e2e8f0;font-family:system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.55);';
+  panel.innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+      '<b style="font-size:14px;color:#38bdf8;">Saathi Computer-Use Agent v2</b>' +
+      '<button id="av2-close" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;">✕</button>' +
+    '</div>' +
+    '<textarea id="av2-goal" rows="2" placeholder="e.g. Open Settings and check Battery" style="width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;padding:8px;font-size:13px;margin-bottom:6px;"></textarea>' +
+    '<input id="av2-key" type="password" placeholder="Gemini API Key (saved locally)" style="width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;padding:7px 8px;font-size:12px;margin-bottom:6px;" />' +
+    '<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;color:#cbd5e1;">' +
+      '<input id="av2-vision" type="checkbox" /> Screenshot Vision (Android 11+)' +
+    '</label>' +
+    '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
+      '<button id="av2-start" style="flex:1;padding:8px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:600;font-size:13px;">Start</button>' +
+      '<button id="av2-stop" style="flex:1;padding:8px;border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:600;font-size:13px;">Stop</button>' +
+    '</div>' +
+    '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
+      '<button id="av2-acc" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Accessibility</button>' +
+      '<button id="av2-ovr" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Overlay HUD</button>' +
+    '</div>' +
+    '<div id="av2-status" style="font-size:11px;color:#93c5fd;min-height:16px;word-break:break-word;">Idle</div>';
+  document.body.appendChild(panel);
+
+  const keyInput = document.getElementById('av2-key');
+  const savedKey = localStorage.getItem('saathi_av2_key') || localStorage.getItem('gemini_api_key') || '';
+  if (savedKey) keyInput.value = savedKey;
+  keyInput.addEventListener('change', () => localStorage.setItem('saathi_av2_key', keyInput.value.trim()));
+
+  const statusEl = document.getElementById('av2-status');
+  const bridge = () => window.SaathiAgent;
+
+  fab.onclick = () => {
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  };
+  document.getElementById('av2-close').onclick = () => { panel.style.display = 'none'; };
+
+  document.getElementById('av2-acc').onclick = () => {
+    if (bridge()) bridge().openAccessibility();
+    else statusEl.textContent = 'Native APK bridge not available (browser mode).';
+  };
+  document.getElementById('av2-ovr').onclick = () => {
+    if (bridge()) bridge().openOverlay();
+    else statusEl.textContent = 'Native APK bridge not available (browser mode).';
+  };
+  document.getElementById('av2-start').onclick = () => {
+    const goal = document.getElementById('av2-goal').value.trim();
+    const key = keyInput.value.trim();
+    const vision = document.getElementById('av2-vision').checked;
+    if (key) localStorage.setItem('saathi_av2_key', key);
+    if (!goal) { statusEl.textContent = 'Goal lekha pahila!'; return; }
+    if (!bridge()) { statusEl.textContent = 'APK ma matra background agent chalcha.'; return; }
+    statusEl.textContent = bridge().start(goal, key, vision, '', 18);
+  };
+  document.getElementById('av2-stop').onclick = () => {
+    if (bridge()) statusEl.textContent = bridge().stop();
+  };
+
+  setInterval(() => {
+    if (panel.style.display !== 'none' && bridge()) {
+      try { statusEl.textContent = bridge().status(); } catch (e) {}
+    }
+  }, 1500);
+})();
