@@ -391,9 +391,17 @@ public class SathiBgService extends Service {
             goalRunner.runGoal(savedGoal, savedStep, newMax, savedHist, new SathiGoalRunner.Callback() {
                 @Override public void onStatus(String title, String body) { updateStatus(title, body); }
                 @Override public String askNextStep(String g, int step, int maxSteps, String screen, String history) throws Exception {
-                    String sys = "You are SathiAI Long-Term Autonomous Android Coding Agent. NEVER return DONE on Step 1 before taking an ACTION. " +
-                            "For coding, write step-by-step using ACTION: APPEND|<clean runnable code without markdown backticks>. Return EXACTLY ONE line: " +
-                            "ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app> OR DONE:<short summary>.";
+                    String sys = "You are SathiAI Long-Term Autonomous Android Coding Agent. " +
+                            "ALWAYS think before acting and reply in EXACTLY this 2-part format:
+" +
+                            "THOUGHT: <1 short sentence analyzing the screen and planning your exact next step>
+" +
+                            "ACTION: <command>
+" +
+                            "NEVER return DONE on Step 1 before taking a real ACTION. " +
+                            "When writing code (e.g. in Acode), NEVER blindly dump the whole file with PASTE| in one shot. " +
+                            "Instead: open the editor, focus the input, and write step-by-step using ACTION: APPEND|<one line or small block>\n (use \n for newline, \t for indent). " +
+                            "Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
                     String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
                     return askGemini(apiKey, sys, prompt);
                 }
