@@ -1,5 +1,20 @@
 [
   {
+    "date": "2026-12-28",
+    "category": "auto-learn",
+    "text": "Create a Gemini API call in Python that parses a specific data input and processes it automatically."
+  },
+  {
+    "date": "2026-12-28",
+    "category": "auto-learn",
+    "text": "Write a shell script in Termux to automate a repetitive folder cleanup or file transfer task."
+  },
+  {
+    "date": "2026-12-28",
+    "category": "auto-learn",
+    "text": "Build one simple UI component in Android Studio daily to master Jetpack Compose syntax."
+  },
+  {
     "date": "2026-12-27",
     "category": "auto-learn",
     "text": "Leverage the Google Generative AI SDK to integrate Gemini API calls into your Python scripts for intelligent automation."
