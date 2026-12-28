@@ -93,7 +93,7 @@ jobs:
       - name: Build Debug APK
         working-directory: android
         run: |
-          python3 apply_agent_v2.py
+          (cd .. && python3 apply_agent_v2.py)
           chmod +x gradlew
           ./gradlew assembleDebug
 
