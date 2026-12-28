@@ -386,11 +386,19 @@ public class SathiBgService extends Service {
         }
         if (low.startsWith("type ")) {
             String t = raw.substring(5).trim();
-            updateStatus(acc != null && acc.typeIntoFocused(t) ? "✅ Typed" : "⚠️ Type failed", t); return;
+            if (acc == null) { updateStatus("⚠️ Screen Reader NOT bound", "Toggle Accessibility OFF->ON"); return; }
+            acc.dismissShade(); try { Thread.sleep(500); } catch (Exception ignored) {}
+            boolean ok = acc.typeIntoFocused(t);
+            if (!ok) ok = acc.pasteIntoFocused(this, t);
+            updateStatus(ok ? "✅ Typed" : "⚠️ Type failed (tap input box first)", t);
+            return;
         }
         if (low.startsWith("paste ")) {
             String t = raw.substring(6).trim();
-            updateStatus(acc != null && acc.pasteIntoFocused(this, t) ? "✅ Pasted" : "📋 Copied to Clipboard", t); return;
+            if (acc == null) { updateStatus("⚠️ Screen Reader NOT bound", "Toggle Accessibility OFF->ON"); return; }
+            acc.dismissShade(); try { Thread.sleep(500); } catch (Exception ignored) {}
+            updateStatus(acc.pasteIntoFocused(this, t) ? "✅ Pasted" : "📋 Copied to Clipboard", t);
+            return;
         }
 
         // 2) Standalone mode: Termux Voice Router / Bridge detached
