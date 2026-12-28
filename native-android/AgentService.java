@@ -80,6 +80,8 @@ public class AgentService extends Service {
 
     private void runLoop(String goal, String apiKey, String model, boolean vision, int maxSteps) {
         List<String> history = new ArrayList<>();
+        int lastUiHash = 0;
+        int sameScreenCount = 0;
         try {
             for (int step = 1; step <= maxSteps && !stopFlag; step++) {
                 lastStep = step;
@@ -92,6 +94,17 @@ public class AgentService extends Service {
                 updateStatus("S" + step + ": Observing...");
                 String uiMap = acc.getUiMap(75);
                 String shot = vision ? acc.takeScreenshotBase64() : null;
+
+                int uiHash = uiMap != null ? uiMap.hashCode() : 0;
+                if (step > 1 && uiHash == lastUiHash) {
+                    sameScreenCount++;
+                    if (sameScreenCount >= 2) {
+                        history.add("STUCK ALERT: Screen unchanged for " + sameScreenCount + " steps! Try TAP_XY, SCROLL_DOWN, BACK, or a different action.");
+                    }
+                } else {
+                    sameScreenCount = 0;
+                }
+                lastUiHash = uiHash;
 
                 updateStatus("S" + step + ": Thinking...");
                 AgentBrain.Result res = AgentBrain.nextAction(
