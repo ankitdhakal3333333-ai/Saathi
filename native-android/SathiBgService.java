@@ -416,22 +416,30 @@ public class SathiBgService extends Service {
         new Thread(() -> {
             try {
                 String sys = "You are SathiAI Jarvis Background Assistant on Android. Be fast, concise, and practical. Reply in Nepanglish unless asked otherwise. " +
-                        "If user requests an immediate phone action, put ONE line at top: ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app> OR ACTION: TERMUX|<cmd>.";
+                        "If user requests an immediate phone action, put ONE line at top: ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app>.";
                 String prompt = screenSnapshot.isEmpty() ? raw : ("USER COMMAND: " + raw + "\n\nCURRENT SCREEN:\n" + screenSnapshot);
                 String answer = executeActionLine(askGemini(apiKey, sys, prompt), bridgeUrl, bridgeToken);
 
                 boolean isCode = low.matches(".*(java|kotlin|python|code|script|html|class|program|function).*");
                 if (isCode) {
-                    copyToClipboard(answer);
-                    try {
-                        String ext = low.contains("kotlin") ? "kt" : (low.contains("java") ? "java" : (low.contains("python") ? "py" : (low.contains("html") ? "html" : "txt")));
-                        String fname = "sathi_" + (System.currentTimeMillis() / 1000) + "." + ext;
-                        String b64 = android.util.Base64.encodeToString(answer.getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
-                        runTermuxBridge(bridgeUrl, bridgeToken, "mkdir -p ~/SathiWork && echo '" + b64 + "' | base64 -d > ~/SathiWork/" + fname);
-                        answer = "[📋 Copied + Saved ~/SathiWork/" + fname + "]\n" + answer;
-                    } catch (Exception ignored) {
-                        answer = "[📋 Copied to Clipboard — paste in any app!]\n" + answer;
+                    String codeOnly = answer;
+                    int fStart = answer.indexOf("```");
+                    if (fStart >= 0) {
+                        int lineEnd = answer.indexOf('\n', fStart);
+                        int fEnd = lineEnd >= 0 ? answer.indexOf("```", lineEnd + 1) : -1;
+                        if (lineEnd >= 0 && fEnd > lineEnd) {
+                            codeOnly = answer.substring(lineEnd + 1, fEnd).trim();
+                        }
                     }
+                    copyToClipboard(codeOnly);
+                    boolean pasted = false;
+                    if (acc != null && !codeOnly.isEmpty()) {
+                        acc.dismissShade();
+                        try { Thread.sleep(500); } catch (Exception ignored) {}
+                        pasted = acc.pasteIntoFocused(SathiBgService.this, codeOnly);
+                        if (!pasted) pasted = acc.typeIntoFocused(codeOnly);
+                    }
+                    answer = (pasted ? "[✅ Auto-Pasted clean code into editor!]\n" : "[📋 Clean code copied — tap editor & paste!]\n") + answer;
                 }
                 if (answer.length() > 900) answer = answer.substring(0, 900) + "...";
                 updateStatus("✨ Jarvis Reply", answer);
