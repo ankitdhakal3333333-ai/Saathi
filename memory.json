@@ -2,6 +2,21 @@
   {
     "date": "2026-12-28",
     "category": "auto-learn",
+    "text": "Practice Python automation by using the Gemini API to process text data or generate insights from local files."
+  },
+  {
+    "date": "2026-12-28",
+    "category": "auto-learn",
+    "text": "Automate repetitive terminal tasks by writing bash scripts in Termux and scheduling them with cron."
+  },
+  {
+    "date": "2026-12-28",
+    "category": "auto-learn",
+    "text": "Build a small Android UI feature daily using Jetpack Compose to master declarative layouts."
+  },
+  {
+    "date": "2026-12-28",
+    "category": "auto-learn",
     "text": "Use the Google Generative AI SDK to integrate Gemini API calls into your Python scripts."
   },
   {
