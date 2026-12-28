@@ -46,9 +46,9 @@ public class AgentService extends Service {
         String apiKey = intent != null ? intent.getStringExtra("apiKey") : "";
         String model = intent != null ? intent.getStringExtra("model") : "";
         boolean vision = intent != null && intent.getBooleanExtra("vision", false);
-        int maxSteps = intent != null ? intent.getIntExtra("maxSteps", 18) : 18;
+        int maxSteps = intent != null ? intent.getIntExtra("maxSteps", 36) : 36;
         if (maxSteps < 3) maxSteps = 3;
-        if (maxSteps > 40) maxSteps = 40;
+        if (maxSteps > 60) maxSteps = 60;
 
         startFg("Saathi Agent running...");
         if (goal == null || goal.trim().isEmpty()) {
@@ -111,7 +111,7 @@ public class AgentService extends Service {
 
                 String note = execute(acc, cmd);
                 String shortCmd = cmd.length() > 38 ? cmd.substring(0, 38) + "..." : cmd;
-                updateStatus("S" + step + " [" + res.model + "] " + note);
+                updateStatus("S" + step + "/" + maxSteps + " [" + res.model + "] " + note);
                 history.add("S" + step + " " + shortCmd + " -> " + note);
 
                 try {
@@ -136,6 +136,43 @@ public class AgentService extends Service {
             } catch (Throwable e) {
                 return "Bad TAP_XY coords";
             }
+        } else if (cmd.startsWith("LONG_PRESS|")) {
+            try {
+                String[] p = cmd.substring(11).trim().split(",");
+                int x = Integer.parseInt(p[0].trim());
+                int y = Integer.parseInt(p[1].trim());
+                long ms = p.length >= 3 ? Long.parseLong(p[2].trim()) : 650L;
+                return acc.longPressXY(x, y, ms) ? "Long-pressed (" + x + "," + y + ")" : "Long-press failed";
+            } catch (Throwable e) {
+                return "Bad LONG_PRESS args";
+            }
+        } else if (cmd.startsWith("DOUBLE_TAP|")) {
+            try {
+                String[] p = cmd.substring(11).trim().split(",");
+                int x = Integer.parseInt(p[0].trim());
+                int y = Integer.parseInt(p[1].trim());
+                return acc.doubleTapXY(x, y) ? "Double-tapped (" + x + "," + y + ")" : "Double-tap failed";
+            } catch (Throwable e) {
+                return "Bad DOUBLE_TAP args";
+            }
+        } else if (cmd.startsWith("SWIPE|")) {
+            try {
+                String[] p = cmd.substring(6).trim().split(",");
+                int x1 = Integer.parseInt(p[0].trim());
+                int y1 = Integer.parseInt(p[1].trim());
+                int x2 = Integer.parseInt(p[2].trim());
+                int y2 = Integer.parseInt(p[3].trim());
+                long ms = p.length >= 5 ? Long.parseLong(p[4].trim()) : 320L;
+                return acc.swipe(x1, y1, x2, y2, ms) ? "Swiped" : "Swipe failed";
+            } catch (Throwable e) {
+                return "Bad SWIPE args";
+            }
+        } else if (cmd.equals("PRESS_ENTER")) {
+            return acc.pressEnter() ? "Pressed Enter" : "Enter failed";
+        } else if (cmd.equals("KEY_BACKSPACE")) {
+            return acc.backspaceFocused() ? "Backspace" : "No focused input";
+        } else if (cmd.equals("CLEAR_FIELD")) {
+            return acc.clearFocused() ? "Cleared field" : "No focused input";
         } else if (cmd.startsWith("CLICK|")) {
             return acc.clickByText(cmd.substring(6).trim()) ? "Clicked" : "Not found";
         } else if (cmd.startsWith("APPEND|")) {

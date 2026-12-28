@@ -60,7 +60,7 @@
     if (key) localStorage.setItem('saathi_av2_key', key);
     if (!goal) { statusEl.textContent = 'Goal lekha pahila!'; return; }
     if (!bridge()) { statusEl.textContent = 'APK ma matra background agent chalcha.'; return; }
-    statusEl.textContent = bridge().start(goal, key, vision, '', 18);
+    statusEl.textContent = bridge().start(goal, key, vision, '', 36);
   };
   document.getElementById('av2-stop').onclick = () => {
     if (bridge()) statusEl.textContent = bridge().stop();

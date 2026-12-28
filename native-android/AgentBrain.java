@@ -33,6 +33,12 @@ public class AgentBrain {
             "OPEN|<app name>\n" +
             "CLICK|<visible text>\n" +
             "TAP_XY|<x>,<y>\n" +
+            "LONG_PRESS|<x>,<y>\n" +
+            "DOUBLE_TAP|<x>,<y>\n" +
+            "SWIPE|<x1>,<y1>,<x2>,<y2>\n" +
+            "PRESS_ENTER\n" +
+            "KEY_BACKSPACE\n" +
+            "CLEAR_FIELD\n" +
             "APPEND|<text>\n" +
             "TYPE|<text>\n" +
             "PASTE|<text>\n" +
@@ -173,7 +179,8 @@ public class AgentBrain {
         for (String line : lines) {
             String l = line.trim();
             if (l.startsWith("ACTION:")) l = l.substring(7).trim();
-            if (l.startsWith("OPEN|") || l.startsWith("CLICK|") || l.startsWith("TAP_XY|")
+            if (l.startsWith("OPEN|") || l.startsWith("CLICK|") || l.startsWith("TAP_XY|") || l.startsWith("LONG_PRESS|") || l.startsWith("DOUBLE_TAP|") || l.startsWith("SWIPE|")
+                    || l.equals("PRESS_ENTER") || l.equals("KEY_BACKSPACE") || l.equals("CLEAR_FIELD")
                     || l.startsWith("APPEND|") || l.startsWith("TYPE|") || l.startsWith("PASTE|")
                     || l.startsWith("WAIT|") || l.equals("WAIT")
                     || l.equals("SCROLL_DOWN") || l.equals("SCROLL_UP")

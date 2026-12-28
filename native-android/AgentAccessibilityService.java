@@ -169,6 +169,67 @@ public class AgentAccessibilityService extends AccessibilityService {
         return dispatchGesture(g, null, null);
     }
 
+    public boolean longPressXY(int x, int y, long durationMs) {
+        if (x < 0 || y < 0) return false;
+        long ms = Math.max(400, Math.min(durationMs, 2500));
+        Path p = new Path();
+        p.moveTo(x, y);
+        GestureDescription g = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, ms))
+                .build();
+        return dispatchGesture(g, null, null);
+    }
+
+    public boolean doubleTapXY(int x, int y) {
+        if (x < 0 || y < 0) return false;
+        Path p1 = new Path();
+        p1.moveTo(x, y);
+        Path p2 = new Path();
+        p2.moveTo(x, y);
+        GestureDescription g = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p1, 0, 60))
+                .addStroke(new GestureDescription.StrokeDescription(p2, 110, 60))
+                .build();
+        return dispatchGesture(g, null, null);
+    }
+
+    public boolean pressEnter() {
+        AccessibilityNodeInfo target = findFocusedEditable(getRootInActiveWindow());
+        if (target != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (target.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())) {
+                return true;
+            }
+        }
+        return appendTextIntoFocused("\n");
+    }
+
+    public boolean backspaceFocused() {
+        AccessibilityNodeInfo target = findFocusedEditable(getRootInActiveWindow());
+        if (target == null) return false;
+        CharSequence existing = target.getText();
+        String cur = existing != null ? existing.toString() : "";
+        if (cur.isEmpty()) return true;
+        String next = cur.substring(0, cur.length() - 1);
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next);
+        boolean ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        if (ok) {
+            Bundle sel = new Bundle();
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, next.length());
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, next.length());
+            target.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
+        }
+        return ok;
+    }
+
+    public boolean clearFocused() {
+        AccessibilityNodeInfo target = findFocusedEditable(getRootInActiveWindow());
+        if (target == null) return false;
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+        return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+    }
+
     public boolean scroll(boolean down) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         int h = getResources().getDisplayMetrics().heightPixels;
