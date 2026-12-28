@@ -350,10 +350,11 @@ public class SathiBgService extends Service {
         if (low.startsWith("goal:") || low.startsWith("task:")) {
             if (apiKey.isEmpty()) { updateStatus("SathiAI Jarvis", "⚠️ Sync API Key first!"); return; }
             String goal = raw.substring(raw.indexOf(':') + 1).trim();
+            if (acc != null) { acc.dismissShade(); try { Thread.sleep(500); } catch (Exception ignored) {} }
             goalRunner.runGoal(goal, 8, new SathiGoalRunner.Callback() {
                 @Override public void onStatus(String title, String body) { updateStatus(title, body); }
                 @Override public String askNextStep(String g, int step, int maxSteps, String screen, String history) throws Exception {
-                    String sys = "You are SathiAI Autonomous Android Agent. Return EXACTLY ONE line: " +
+                    String sys = "You are SathiAI Autonomous Android Agent. NEVER return DONE on Step 1 before taking an ACTION. Return EXACTLY ONE line: " +
                             "ACTION: CLICK|<text> OR ACTION: TYPE|<text> OR ACTION: PASTE|<text> OR ACTION: SCROLL_DOWN OR ACTION: SCROLL_UP OR ACTION: BACK OR ACTION: HOME OR ACTION: OPEN|<app> OR DONE:<short summary>.";
                     String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
                     return askGemini(apiKey, sys, prompt);

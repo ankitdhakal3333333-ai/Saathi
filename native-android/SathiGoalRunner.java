@@ -31,8 +31,21 @@ public class SathiGoalRunner {
                     }
                     String trimmed = reply.trim();
                     if (trimmed.startsWith("DONE:")) {
+                        if (step == 1 && history.length() == 0) {
+                            history.append("Step 1: Rejected premature DONE (perform at least 1 real ACTION first).\n");
+                            cb.onStatus("⚙️ Step 1/" + maxSteps, "Planning real action...");
+                            Thread.sleep(600);
+                            continue;
+                        }
                         cb.onStatus("✅ Goal Complete (" + step + "/" + maxSteps + ")", trimmed.substring(5).trim());
                         return;
+                    }
+                    if (!trimmed.startsWith("ACTION:")) {
+                        history.append("Step ").append(step).append(": Non-ACTION reply ignored: ")
+                                .append(trimmed.length() > 100 ? trimmed.substring(0, 100) : trimmed).append("\n");
+                        cb.onStatus("⚙️ Step " + step + "/" + maxSteps, "Retrying with ACTION format...");
+                        Thread.sleep(600);
+                        continue;
                     }
                     String result = cb.executeActionLine(trimmed);
                     history.append("Step ").append(step).append(": ").append(trimmed.split("\n")[0])

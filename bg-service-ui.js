@@ -34,7 +34,7 @@
         <button id="sathi-bg-listen" type="button" style="padding:8px;border-radius:8px;border:none;background:#7c3aed;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">🎤 Listen</button>
         <button id="sathi-bg-stop" type="button" style="padding:8px;border-radius:8px;border:none;background:#dc2626;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">⏹ Stop</button>
       </div>
-      <button id="sathi-bg-sync" type="button" style="width:100%;margin-top:6px;padding:7px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">🔑 Sync API Key & Termux Config to Background</button>
+      <button id="sathi-bg-sync" type="button" style="width:100%;margin-top:6px;padding:7px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">🔑 Sync API Key to Background</button>
             <button id="sathi-bg-acc-btn" type="button" style="width:100%;margin-top:6px;padding:7px;border-radius:8px;border:none;background:#0f766e;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">👁️ Enable Screen Reader (Accessibility)</button>
 <div id="sathi-bg-msg" style="margin-top:8px;font-size:11px;opacity:0.8;">Code questions (Java/Kotlin/Python) auto-save to ~/SathiWork/ when Bridge is ON.</div>
     `;
@@ -60,7 +60,13 @@
     card.querySelector("#sathi-bg-sync").addEventListener("click", async () => {
       const pl = getPlugin();
       if (!pl) { msg.textContent = "⚠️ Available only inside installed APK."; return; }
-      try { await syncConfig(pl); msg.textContent = "✅ Key & Bridge config synced locally (private SharedPreferences)!"; }
+      try {
+        const k = readKey();
+        if (!k) { msg.textContent = "⚠️ No Gemini API Key found! Save your key above first."; return; }
+        await syncConfig(pl);
+        const mask = k.length > 8 ? (k.slice(0, 4) + "..." + k.slice(-4)) : "****";
+        msg.textContent = "✅ API Key synced (" + mask + ") — Standalone Jarvis ready!";
+      }
       catch (e) { msg.textContent = "❌ " + (e.message || e); }
     });
     card.querySelector("#sathi-bg-start").addEventListener("click", async () => {
