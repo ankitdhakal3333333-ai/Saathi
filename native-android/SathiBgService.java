@@ -467,7 +467,7 @@ public class SathiBgService extends Service {
                             "NEVER return DONE on Step 1 before taking a real ACTION. " +
                             "When writing code (e.g. in Acode), NEVER blindly dump the whole file with PASTE| in one shot. " +
                             "Instead: open the editor, focus the input, and write step-by-step using ACTION: APPEND|<one line or small block>\n (use \n for newline, \t for indent). " +
-                            "CRITICAL: NEVER type the user's instruction sentence literally — ALWAYS generate real runnable source code without markdown backticks. Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
+                            "CRITICAL: NEVER type the user's instruction sentence literally — ALWAYS generate real runnable source code without markdown backticks. Allowed actions: OPEN|<app>, CLICK|<text>, TAP_XY|<x>,<y>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
                     String sathiSkills = loadCodingSkills(false);
                     if (sathiSkills != null && !sathiSkills.trim().isEmpty()) {
                         sys = sys + "\n\nLEARNED SKILLS:\n" + (sathiSkills.length() > 1200 ? sathiSkills.substring(0, 1200) : sathiSkills);
@@ -512,7 +512,7 @@ public class SathiBgService extends Service {
                             "NEVER return DONE on Step 1 before taking a real ACTION. " +
                             "When writing code (e.g. in Acode), NEVER blindly dump the whole file with PASTE| in one shot. " +
                             "Instead: open the editor, focus the input, and write step-by-step using ACTION: APPEND|<one line or small block>\\n (use \\n for newline, \\t for indent). " +
-                            "CRITICAL: NEVER type the user's instruction sentence literally — ALWAYS generate real runnable source code without markdown backticks. Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
+                            "CRITICAL: NEVER type the user's instruction sentence literally — ALWAYS generate real runnable source code without markdown backticks. Allowed actions: OPEN|<app>, CLICK|<text>, TAP_XY|<x>,<y>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
                     String sathiSkills = loadCodingSkills(false);
                     if (sathiSkills != null && !sathiSkills.trim().isEmpty()) {
                         sys = sys + "\n\nLEARNED SKILLS:\n" + (sathiSkills.length() > 1200 ? sathiSkills.substring(0, 1200) : sathiSkills);

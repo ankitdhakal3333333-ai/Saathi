@@ -46,6 +46,16 @@ public class SathiAccessibilityService extends AccessibilityService {
         } catch (Exception ignored) { return false; }
     }
 
+    public boolean tapXY(float x, float y) {
+        if (Build.VERSION.SDK_INT < 24 || x < 0 || y < 0) return false;
+        try {
+            Path p = new Path();
+            p.moveTo(x, y);
+            GestureDescription.StrokeDescription sd = new GestureDescription.StrokeDescription(p, 0, 75);
+            return dispatchGesture(new GestureDescription.Builder().addStroke(sd).build(), null, null);
+        } catch (Exception ignored) { return false; }
+    }
+
     private boolean tapNodeCenter(AccessibilityNodeInfo node) {
         if (Build.VERSION.SDK_INT < 24 || node == null) return false;
         try {
@@ -83,10 +93,25 @@ public class SathiAccessibilityService extends AccessibilityService {
         CharSequence desc = node.getContentDescription();
         String label = (text != null && text.length() > 0) ? text.toString().trim()
                 : ((desc != null && desc.length() > 0) ? desc.toString().trim() : "");
-        if (!label.isEmpty()) {
-            if (node.isEditable()) sb.append("[INPUT] ");
-            else if (node.isClickable()) sb.append("[BTN] ");
-            sb.append(label).append("\n");
+        String vid = "";
+        try {
+            String fullId = node.getViewIdResourceName();
+            if (fullId != null && fullId.contains("/")) vid = fullId.substring(fullId.lastIndexOf('/') + 1);
+        } catch (Exception ignored) {}
+        boolean interactive = node.isEditable() || node.isClickable();
+        if (!label.isEmpty() || (interactive && !vid.isEmpty())) {
+            if (node.isEditable()) sb.append("[INPUT]");
+            else if (node.isClickable()) sb.append("[BTN]");
+            else sb.append("[TXT]");
+            if (node.isFocused()) sb.append("[FOCUSED]");
+            if (!label.isEmpty()) sb.append(" ").append(label.replace("\n", " "));
+            if (!vid.isEmpty()) sb.append(" [id=").append(vid).append("]");
+            try {
+                Rect r = new Rect();
+                node.getBoundsInScreen(r);
+                if (!r.isEmpty()) sb.append(" @(").append(r.centerX()).append(",").append(r.centerY()).append(")");
+            } catch (Exception ignored) {}
+            sb.append("\n");
         }
         for (int i = 0; i < node.getChildCount() && sb.length() < maxChars; i++) {
             AccessibilityNodeInfo c = node.getChild(i);
