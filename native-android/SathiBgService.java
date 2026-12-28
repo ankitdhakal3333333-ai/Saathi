@@ -394,6 +394,14 @@ public class SathiBgService extends Service {
             try { Thread.sleep(ms); } catch (Exception ignored) {}
             note = "Waited " + ms + "ms";
         } else if (acc == null) note = "Enable Accessibility (Screen Reader)";
+        else if (cmd.startsWith("TAP_XY|")) {
+            try {
+                String[] xy = cmd.substring(7).trim().split(",");
+                float tx = Float.parseFloat(xy[0].trim());
+                float ty = Float.parseFloat(xy[1].trim());
+                note = acc.tapXY(tx, ty) ? "Tapped (" + (int)tx + "," + (int)ty + ")" : "Tap failed";
+            } catch (Exception e) { note = "Bad TAP_XY coords"; }
+        }
         else if (cmd.startsWith("CLICK|")) note = acc.clickByText(cmd.substring(6).trim()) ? "Clicked" : "Button not found";
         else if (cmd.startsWith("APPEND|")) {
             String txt = cmd.substring(7).replace("\\n", "\n").replace("\\t", "\t");
