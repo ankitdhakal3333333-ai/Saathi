@@ -467,7 +467,11 @@ public class SathiBgService extends Service {
                             "NEVER return DONE on Step 1 before taking a real ACTION. " +
                             "When writing code (e.g. in Acode), NEVER blindly dump the whole file with PASTE| in one shot. " +
                             "Instead: open the editor, focus the input, and write step-by-step using ACTION: APPEND|<one line or small block>\n (use \n for newline, \t for indent). " +
-                            "Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
+                            "CRITICAL: NEVER type the user's instruction sentence literally — ALWAYS generate real runnable source code without markdown backticks. Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
+                    String sathiSkills = loadCodingSkills(false);
+                    if (sathiSkills != null && !sathiSkills.trim().isEmpty()) {
+                        sys = sys + "\n\nLEARNED SKILLS:\n" + sathiSkills;
+                    }
                     String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
                     return askGemini(apiKey, sys, prompt);
                 }
@@ -498,7 +502,11 @@ public class SathiBgService extends Service {
                             "NEVER return DONE on Step 1 before taking a real ACTION. " +
                             "When writing code (e.g. in Acode), NEVER blindly dump the whole file with PASTE| in one shot. " +
                             "Instead: open the editor, focus the input, and write step-by-step using ACTION: APPEND|<one line or small block>\\n (use \\n for newline, \\t for indent). " +
-                            "Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
+                            "CRITICAL: NEVER type the user's instruction sentence literally — ALWAYS generate real runnable source code without markdown backticks. Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
+                    String sathiSkills = loadCodingSkills(false);
+                    if (sathiSkills != null && !sathiSkills.trim().isEmpty()) {
+                        sys = sys + "\n\nLEARNED SKILLS:\n" + sathiSkills;
+                    }
                     String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
                     return askGemini(apiKey, sys, prompt);
                 }
