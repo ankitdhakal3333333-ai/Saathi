@@ -2,6 +2,21 @@
   {
     "date": "2026-12-28",
     "category": "auto-learn",
+    "text": "Integrate the Gemini API into your Python scripts to experiment with automated text processing and data analysis."
+  },
+  {
+    "date": "2026-12-28",
+    "category": "auto-learn",
+    "text": "Automate repetitive terminal tasks by writing small shell scripts in your Termux home directory."
+  },
+  {
+    "date": "2026-12-28",
+    "category": "auto-learn",
+    "text": "Practice building one simple UI component daily in Android Studio to master Layouts and Jetpack Compose."
+  },
+  {
+    "date": "2026-12-28",
+    "category": "auto-learn",
     "text": "Practice Python automation by using the Gemini API to process text data or generate insights from local files."
   },
   {
