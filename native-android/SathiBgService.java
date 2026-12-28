@@ -264,8 +264,8 @@ public class SathiBgService extends Service {
         URL url = new URL(bridgeUrl);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod("POST");
-        conn.setConnectTimeout(5000);
-        conn.setReadTimeout(25000);
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(15000);
         conn.setRequestProperty("Content-Type", "application/json");
         conn.setRequestProperty("Authorization", "Bearer " + bridgeToken);
         conn.setRequestProperty("X-Bridge-Token", bridgeToken);
@@ -291,7 +291,7 @@ public class SathiBgService extends Service {
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(8000);
-            conn.setReadTimeout(22000);
+            conn.setReadTimeout(15000);
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setDoOutput(true);
             JSONObject body = new JSONObject();
@@ -334,8 +334,8 @@ public class SathiBgService extends Service {
             java.net.HttpURLConnection conn = null;
             try {
                 conn = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
-                conn.setConnectTimeout(3000);
-                conn.setReadTimeout(4000);
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(15000);
                 conn.setRequestMethod("GET");
                 if (conn.getResponseCode() == 200) {
                     java.io.BufferedReader br = new java.io.BufferedReader(
@@ -470,7 +470,7 @@ public class SathiBgService extends Service {
                             "CRITICAL: NEVER type the user's instruction sentence literally — ALWAYS generate real runnable source code without markdown backticks. Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
                     String sathiSkills = loadCodingSkills(false);
                     if (sathiSkills != null && !sathiSkills.trim().isEmpty()) {
-                        sys = sys + "\n\nLEARNED SKILLS:\n" + sathiSkills;
+                        sys = sys + "\n\nLEARNED SKILLS:\n" + (sathiSkills.length() > 1200 ? sathiSkills.substring(0, 1200) : sathiSkills);
                     }
                     String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
                     return askGemini(apiKey, sys, prompt);
@@ -490,6 +490,16 @@ public class SathiBgService extends Service {
         if (low.startsWith("goal:") || low.startsWith("task:") || low.startsWith("code:")) {
             if (apiKey.isEmpty()) { updateStatus("SathiAI Jarvis", "⚠️ Sync API Key first!"); return; }
             String goal = raw.substring(raw.indexOf(':') + 1).trim();
+            String gLow = goal.toLowerCase(Locale.US);
+            String preApp = null;
+            for (String candidate : new String[]{"acode", "termux", "notepad", "chrome", "youtube", "whatsapp", "github", "settings"}) {
+                if (gLow.contains("open " + candidate)) { preApp = candidate; break; }
+            }
+            if (preApp != null) {
+                boolean opened = openAppByName(preApp);
+                updateStatus(opened ? "⚡ Opened " + preApp : "⚠️ Open failed: " + preApp, "Starting goal agent...");
+                try { Thread.sleep(1400); } catch (Exception ignored) {}
+            }
             if (acc != null) { acc.dismissShade(); try { Thread.sleep(500); } catch (Exception ignored) {} }
             prefs.edit().putString("goal_text", goal).putInt("goal_step", 1).putString("goal_history", "").apply();
             goalRunner.runGoal(goal, 1, 25, "", new SathiGoalRunner.Callback() {
@@ -505,7 +515,7 @@ public class SathiBgService extends Service {
                             "CRITICAL: NEVER type the user's instruction sentence literally — ALWAYS generate real runnable source code without markdown backticks. Allowed actions: OPEN|<app>, CLICK|<text>, APPEND|<text>, TYPE|<text>, PASTE|<text>, WAIT|<ms>, SCROLL_DOWN, SCROLL_UP, BACK, HOME, or DONE:<short summary>.";
                     String sathiSkills = loadCodingSkills(false);
                     if (sathiSkills != null && !sathiSkills.trim().isEmpty()) {
-                        sys = sys + "\n\nLEARNED SKILLS:\n" + sathiSkills;
+                        sys = sys + "\n\nLEARNED SKILLS:\n" + (sathiSkills.length() > 1200 ? sathiSkills.substring(0, 1200) : sathiSkills);
                     }
                     String prompt = "GOAL: " + g + "\nSTEP: " + step + "/" + maxSteps + "\nHISTORY:\n" + history + "\nSCREEN:\n" + screen;
                     return askGemini(apiKey, sys, prompt);

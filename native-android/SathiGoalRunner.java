@@ -46,7 +46,7 @@ public class SathiGoalRunner {
                             lastErr = e;
                             if (attempt < 3) {
                                 cb.onStatus("🔄 Retry " + attempt + "/2 (Step " + step + ")", e.getMessage());
-                                Thread.sleep(2000L * attempt);
+                                Thread.sleep(800L * attempt);
                             }
                         }
                     }
