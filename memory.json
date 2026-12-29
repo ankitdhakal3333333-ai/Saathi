@@ -1,5 +1,20 @@
 [
   {
+    "date": "2026-12-29",
+    "category": "auto-learn",
+    "text": "Use the Google Generative AI Python SDK to programmatically pass context to Gemini models for automating data extraction."
+  },
+  {
+    "date": "2026-12-29",
+    "category": "auto-learn",
+    "text": "Create a crontab task in Termux to execute your local shell scripts automatically at specific intervals."
+  },
+  {
+    "date": "2026-12-29",
+    "category": "auto-learn",
+    "text": "Use Android Studio's Layout Inspector to debug UI element hierarchy and rendering issues in real-time."
+  },
+  {
     "date": "2026-12-28",
     "category": "auto-learn",
     "text": "Integrate the Gemini API into your Python scripts to experiment with automated text processing and data analysis."
