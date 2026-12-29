@@ -17,7 +17,11 @@
       '<button id="av2-close" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;">✕</button>' +
     '</div>' +
     '<textarea id="av2-goal" rows="2" placeholder="e.g. Open Settings and check Battery" style="width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;padding:8px;font-size:13px;margin-bottom:6px;"></textarea>' +
-    '<input id="av2-key" type="password" placeholder="Gemini API Key (saved locally)" style="width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;padding:7px 8px;font-size:12px;margin-bottom:6px;" />' +
+    '<select id="av2-provider" style="width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#38bdf8;padding:6px 8px;font-size:12px;margin-bottom:6px;">' +
+      '<option value="gemini">Gemini (Default)</option>' +
+      '<option value="openrouter">OpenRouter: Nemotron 3.5 Super VL (free)</option>' +
+    '</select>' +
+    '<input id="av2-key" type="password" placeholder="API Key (saved locally)" style="width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;padding:7px 8px;font-size:12px;margin-bottom:6px;" />' +
     '<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;color:#cbd5e1;">' +
       '<input id="av2-vision" type="checkbox" /> Screenshot Vision (Android 11+)' +
     '</label>' +
@@ -34,10 +38,30 @@
     '<pre id="av2-hist" style="margin:0;max-height:110px;overflow:auto;background:#020617;border:1px solid #1e293b;border-radius:8px;padding:6px;font-size:10px;line-height:1.35;color:#cbd5e1;white-space:pre-wrap;word-break:break-word;">Loading...</pre>';
   document.body.appendChild(panel);
 
+  const providerSel = document.getElementById('av2-provider');
   const keyInput = document.getElementById('av2-key');
-  const savedKey = localStorage.getItem('saathi_av2_key') || localStorage.getItem('gemini_api_key') || '';
-  if (savedKey) keyInput.value = savedKey;
-  keyInput.addEventListener('change', () => localStorage.setItem('saathi_av2_key', keyInput.value.trim()));
+  const savedProv = localStorage.getItem('saathi_av2_provider') || 'gemini';
+  providerSel.value = savedProv;
+  const loadProvKey = () => {
+    const p = providerSel.value;
+    if (p === 'openrouter') {
+      keyInput.value = localStorage.getItem('saathi_av2_or_key') || '';
+      keyInput.placeholder = 'OpenRouter API Key (sk-or-...)';
+    } else {
+      keyInput.value = localStorage.getItem('saathi_av2_key') || localStorage.getItem('gemini_api_key') || '';
+      keyInput.placeholder = 'Gemini API Key (saved locally)';
+    }
+  };
+  const saveProvKey = () => {
+    const p = providerSel.value;
+    localStorage.setItem('saathi_av2_provider', p);
+    const v = keyInput.value.trim();
+    if (p === 'openrouter') localStorage.setItem('saathi_av2_or_key', v);
+    else localStorage.setItem('saathi_av2_key', v);
+  };
+  loadProvKey();
+  providerSel.addEventListener('change', () => { localStorage.setItem('saathi_av2_provider', providerSel.value); loadProvKey(); });
+  keyInput.addEventListener('change', saveProvKey);
 
   const statusEl = document.getElementById('av2-status');
   const bridge = () => window.SaathiAgent;
@@ -59,10 +83,11 @@
     const goal = document.getElementById('av2-goal').value.trim();
     const key = keyInput.value.trim();
     const vision = document.getElementById('av2-vision').checked;
-    if (key) localStorage.setItem('saathi_av2_key', key);
+    if (key) saveProvKey();
     if (!goal) { statusEl.textContent = 'Goal lekha pahila!'; return; }
     if (!bridge()) { statusEl.textContent = 'APK ma matra background agent chalcha.'; return; }
-    statusEl.textContent = bridge().start(goal, key, vision, '', 36);
+    const model = providerSel.value === 'openrouter' ? 'nvidia/nemotron-3.5-super-vl:free' : 'gemini-3.8-flash';
+    statusEl.textContent = bridge().start(goal, key, vision, model, 36);
   };
   document.getElementById('av2-hclear').onclick = () => { if (bridge() && bridge().clearHistory) bridge().clearHistory(); document.getElementById('av2-hist').textContent = 'Cleared.'; };
   document.getElementById('av2-stop').onclick = () => {

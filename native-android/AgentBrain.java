@@ -120,6 +120,24 @@ public class AgentBrain {
         prompt.append("UI MAP:\n").append(mapText).append("\n\nRespond with THOUGHT: and ACTION: lines.");
 
         int outTokens = needsHighIq ? 1600 : 700;
+        String trimmedKey = apiKey.trim();
+        boolean useOpenRouter = trimmedKey.startsWith("sk-or-")
+                || (preferredModel != null && preferredModel.contains("/"));
+        if (useOpenRouter) {
+            String orModel = (preferredModel != null && preferredModel.contains("/"))
+                    ? preferredModel.trim()
+                    : "nvidia/nemotron-3.5-super-vl:free";
+            try {
+                String raw = callOpenRouter(trimmedKey, orModel, prompt.toString(), screenshotB64, outTokens);
+                String[] parsed = parseThoughtAction(raw);
+                if (parsed[1] != null && !parsed[1].isEmpty()) {
+                    return new Result(parsed[0], parsed[1], "nemotron-vl", null);
+                }
+                return new Result("", null, "nemotron-vl", "OpenRouter empty response");
+            } catch (Exception e) {
+                return new Result("", null, "nemotron-vl", "OpenRouter: " + e.getMessage());
+            }
+        }
         String lastErr = "All models failed";
         for (String model : models) {
             try {
@@ -160,6 +178,62 @@ public class AgentBrain {
             return "- Settings mode: open Settings, SCROLL_DOWN if needed, tap matching item, verify.";
         }
         return "";
+    }
+
+    private static String callOpenRouter(String apiKey, String model, String userText, String screenshotB64, int maxOutTokens) throws Exception {
+        String endpoint = "https://openrouter.ai/api/v1/chat/completions";
+        HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
+        conn.setRequestMethod("POST");
+        conn.setConnectTimeout(7000);
+        conn.setReadTimeout(20000);
+        conn.setDoOutput(true);
+        conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+        conn.setRequestProperty("Authorization", "Bearer " + apiKey);
+        conn.setRequestProperty("HTTP-Referer", "https://github.com/ankitdhakal3333333-ai/Saathi");
+        conn.setRequestProperty("X-Title", "Saathi Agent v2");
+
+        JSONArray userContent = new JSONArray();
+        userContent.put(new JSONObject().put("type", "text").put("text", userText));
+        if (screenshotB64 != null && !screenshotB64.isEmpty()) {
+            userContent.put(new JSONObject()
+                    .put("type", "image_url")
+                    .put("image_url", new JSONObject()
+                            .put("url", "data:image/jpeg;base64," + screenshotB64)));
+        }
+
+        JSONArray messages = new JSONArray()
+                .put(new JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
+                .put(new JSONObject().put("role", "user").put("content", userContent));
+
+        JSONObject body = new JSONObject()
+                .put("model", model)
+                .put("messages", messages)
+                .put("temperature", 0.2)
+                .put("max_tokens", maxOutTokens);
+
+        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+        try (OutputStream os = conn.getOutputStream()) { os.write(payload); }
+
+        int code = conn.getResponseCode();
+        InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+        StringBuilder sb = new StringBuilder();
+        if (is != null) {
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+            }
+        }
+        conn.disconnect();
+        if (code < 200 || code >= 300) throw new RuntimeException("HTTP " + code);
+
+        JSONObject json = new JSONObject(sb.toString());
+        JSONArray choices = json.optJSONArray("choices");
+        if (choices == null || choices.length() == 0) return "";
+        JSONObject msg = choices.getJSONObject(0).optJSONObject("message");
+        if (msg == null) return "";
+        String content = msg.optString("content", "").trim();
+        if (content.isEmpty()) content = msg.optString("reasoning", "").trim();
+        return content;
     }
 
     private static String callGemini(String apiKey, String model, String userText, String screenshotB64, int maxOutTokens) throws Exception {
