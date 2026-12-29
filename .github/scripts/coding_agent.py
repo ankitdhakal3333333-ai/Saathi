@@ -193,6 +193,10 @@ def run_coder(api_key, goal, plan, changed_files, history, max_steps=16):
             '10) {"action":"gh_issues"} | {"action":"gh_prs"} | {"action":"gh_ci_logs"}\n'
             '11) {"action":"fetch_url","url":"https://..."}\n'
             '11b) {"action":"web_search","query":"<search query>","limit":5}\n'
+            '11c) {"action":"browser_check","url":"https://...","wait_ms":2000}\n'
+            '11d) {"action":"cf_status"} | {"action":"gdrive_list","query":""}\n'
+            '11e) {"action":"slack_read","channel":"<id>"} | {"action":"slack_post","channel":"<id>","text":"<msg>"}\n'
+            '11f) {"action":"pg_query","sql":"SELECT ..."}\n'
             '12) {"action":"memory_read"} | {"action":"memory_save","key":"<k>","value":"<v>"}\n'
             '13) {"action":"done","summary":"<short summary>"}\n'
             "Rules: Always read files before editing. Use check_all after editing .py/.js files. Keep edits minimal."
@@ -230,6 +234,18 @@ def run_coder(api_key, goal, plan, changed_files, history, max_steps=16):
             history.append(f"S{step} GH_PRS:\n{mcp_tools.gh_prs()}")
         elif act == "gh_ci_logs":
             history.append(f"S{step} GH_CI_LOGS:\n{mcp_tools.gh_ci_logs()}")
+        elif act == "browser_check":
+            history.append(f"S{step} BROWSER:\n{mcp_tools.browser_check(cmd.get('url', ''), cmd.get('wait_ms', 2000))}")
+        elif act == "cf_status":
+            history.append(f"S{step} CLOUDFLARE:\n{mcp_tools.cf_status()}")
+        elif act == "gdrive_list":
+            history.append(f"S{step} GDRIVE:\n{mcp_tools.gdrive_list(cmd.get('query', ''))}")
+        elif act == "slack_read":
+            history.append(f"S{step} SLACK_READ:\n{mcp_tools.slack_read(cmd.get('channel', ''))}")
+        elif act == "slack_post":
+            history.append(f"S{step} SLACK_POST:\n{mcp_tools.slack_post(cmd.get('channel', ''), cmd.get('text', ''))}")
+        elif act == "pg_query":
+            history.append(f"S{step} PG_QUERY:\n{mcp_tools.pg_query(cmd.get('sql', ''))}")
         elif act == "web_search":
             history.append(f"S{step} WEB_SEARCH:\n{mcp_tools.web_search(cmd.get('query', ''), cmd.get('limit', 5))}")
         elif act == "fetch_url":
