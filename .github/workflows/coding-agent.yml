@@ -39,6 +39,10 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install Playwright (optional)
+        if: ${{ inputs.enable_browser == true || inputs.enable_browser == 'true' }}
+        run: pip install --quiet playwright && playwright install chromium
+
       - name: Run Cloud Autonomous Coding Agent
         env:
           GH_TOKEN: ${{ github.token }}
