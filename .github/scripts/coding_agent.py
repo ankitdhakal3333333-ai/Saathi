@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 import urllib.request
+sys.path.insert(0, os.path.dirname(__file__))
+import mcp_tools
 
 ALLOWED_PREFIXES = (
     "native-android/",
@@ -16,6 +18,7 @@ ALLOWED_PREFIXES = (
     "memory-brain.js",
     "web-search.js",
     ".github/skills/",
+    ".github/memory/",
 )
 
 MODELS_SMART = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite"]
@@ -37,14 +40,14 @@ def list_allowed_files():
                 out.append(rel)
     return sorted(out)
 
-def call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=4096):
+def call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=4096, json_mode=False):
     last_err = None
     for attempt in range(2):
         for model in models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
             body = {
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.12, "maxOutputTokens": max_tokens},
+                "generationConfig": {"temperature": 0.12, "maxOutputTokens": max_tokens, **({"responseMimeType": "application/json"} if json_mode else {})},
             }
             req = urllib.request.Request(
                 url,
@@ -152,7 +155,7 @@ def run_reviewer(api_key, goal, changed_files):
         "Check for bugs, broken syntax, unmatched braces/quotes, or missed goal requirements.\n"
         'Return STRICT JSON ONLY: {"ok": true, "note": "<short>"} or {"ok": false, "issue": "<exact problem to fix>"}'
     )
-    raw, model = call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=400)
+    raw, model = call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=400, json_mode=True)
     if not raw:
         print("[REVIEWER] Skipped (model unavailable).")
         return True, "Reviewer unavailable."
@@ -185,12 +188,17 @@ def run_coder(api_key, goal, plan, changed_files, history, max_steps=16):
             '5) {"action":"batch_edit","edits":[{"path":"<p1>","search":"<exact>","replace":"<new>"},{"path":"<p2>","search":"<exact>","replace":"<new>"}]}\n'
             '6) {"action":"write_file","path":"<relpath>","content":"<full file text>"}\n'
             '7) {"action":"check_all"}\n'
-            '8) {"action":"done","summary":"<short summary>"}\n'
+            '8) {"action":"think","thought":"<step-by-step reasoning for complex tasks>"}\n'
+            '9) {"action":"git_log","limit":10} | {"action":"git_status"} | {"action":"git_diff","path":""}\n'
+            '10) {"action":"gh_issues"} | {"action":"gh_prs"} | {"action":"gh_ci_logs"}\n'
+            '11) {"action":"fetch_url","url":"https://..."}\n'
+            '12) {"action":"memory_read"} | {"action":"memory_save","key":"<k>","value":"<v>"}\n'
+            '13) {"action":"done","summary":"<short summary>"}\n'
             "Rules: Always read files before editing. Use check_all after editing .py/.js files. Keep edits minimal."
         )
 
         if step > 1: time.sleep(1.5)
-        raw, model = call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=8192)
+        raw, model = call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=8192, json_mode=True)
         if not raw:
             print(f"[CODER S{step}] Gemini failed ({model})")
             break
@@ -207,7 +215,29 @@ def run_coder(api_key, goal, plan, changed_files, history, max_steps=16):
             print("CODER DONE:", cmd.get("summary", ""))
             break
 
-        if act == "search_code":
+        if act == "think":
+            history.append(f"S{step} THINK: {str(cmd.get('thought', ''))[:500]}")
+        elif act == "git_log":
+            history.append(f"S{step} GIT_LOG:\n{mcp_tools.git_log(cmd.get('limit', 10))}")
+        elif act == "git_status":
+            history.append(f"S{step} GIT_STATUS:\n{mcp_tools.git_status()}")
+        elif act == "git_diff":
+            history.append(f"S{step} GIT_DIFF:\n{mcp_tools.git_diff(str(cmd.get('path', '')))}")
+        elif act == "gh_issues":
+            history.append(f"S{step} GH_ISSUES:\n{mcp_tools.gh_issues()}")
+        elif act == "gh_prs":
+            history.append(f"S{step} GH_PRS:\n{mcp_tools.gh_prs()}")
+        elif act == "gh_ci_logs":
+            history.append(f"S{step} GH_CI_LOGS:\n{mcp_tools.gh_ci_logs()}")
+        elif act == "fetch_url":
+            history.append(f"S{step} FETCH:\n{mcp_tools.fetch_url(cmd.get('url', ''))}")
+        elif act == "memory_read":
+            history.append(f"S{step} MEMORY:\n{mcp_tools.memory_read()}")
+        elif act == "memory_save":
+            ok, msg = mcp_tools.memory_save(cmd.get("key", ""), cmd.get("value", ""))
+            if ok: changed_files.add(mcp_tools.MEMORY_PATH)
+            history.append(f"S{step} MEMORY_SAVE ok={ok}: {msg}")
+        elif act == "search_code":
             res = search_repo(str(cmd.get("query", "")))
             history.append(f"S{step} SEARCH '{cmd.get('query','')}' :\n{res[:4000]}")
         elif act == "read_file":

@@ -10,6 +10,9 @@ on:
 
 permissions:
   contents: write
+  issues: read
+  pull-requests: read
+  actions: read
 
 jobs:
   code:
@@ -33,6 +36,7 @@ jobs:
 
       - name: Run Cloud Autonomous Coding Agent
         env:
+          GH_TOKEN: ${{ github.token }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_GOAL: ${{ inputs.goal }}
         run: python3 .github/scripts/coding_agent.py
