@@ -2,6 +2,21 @@
   {
     "date": "2026-12-29",
     "category": "auto-learn",
+    "text": "Leverage the Gemini API in Python to build intelligent agents by chaining prompt engineering with function calling capabilities."
+  },
+  {
+    "date": "2026-12-29",
+    "category": "auto-learn",
+    "text": "Use Termux cron jobs to execute automated shell scripts for background system maintenance or file syncing."
+  },
+  {
+    "date": "2026-12-29",
+    "category": "auto-learn",
+    "text": "Master Android ViewBinding to safely access UI elements and eliminate NullPointerExceptions in your layouts."
+  },
+  {
+    "date": "2026-12-29",
+    "category": "auto-learn",
     "text": "Write a Python script each day that interacts with the Gemini API to process or generate structured data."
   },
   {
