@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import urllib.parse
 import urllib.request
 
 MEMORY_PATH = ".github/memory/facts.json"
@@ -90,3 +91,48 @@ def memory_save(key, value):
     with open(MEMORY_PATH, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     return True, f"Saved memory '{k}'"
+
+# --- Web Search MCP-style tool (Brave API + free DuckDuckGo fallback) ---
+def web_search(query, limit=5):
+    q = str(query or "").strip()
+    if not q:
+        return "error: empty query"
+    n = max(1, min(int(limit or 5), 8))
+    brave_key = os.environ.get("BRAVE_API_KEY", "").strip()
+    if brave_key:
+        try:
+            url = f"https://api.search.brave.com/res/v1/web/search?q={urllib.parse.quote(q)}&count={n}"
+            req = urllib.request.Request(url, headers={
+                "Accept": "application/json",
+                "X-Subscription-Token": brave_key,
+                "User-Agent": "SaathiAgent/2.0",
+            })
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            items = data.get("web", {}).get("results", [])[:n]
+            if items:
+                out = [f"{i}. {it.get('title','')} — {it.get('url','')}\n   {it.get('description','')[:180]}"
+                       for i, it in enumerate(items, 1)]
+                return "[Brave Search]\n" + "\n".join(out)
+        except Exception as e:
+            print(f"Brave search failed, falling back: {e}")
+
+    # Zero-key DuckDuckGo HTML fallback
+    try:
+        url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote(q)}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 SaathiAgent/2.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw = resp.read(250_000).decode("utf-8", errors="ignore")
+        matches = re.findall(r'<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', raw, re.S)
+        snippets = re.findall(r'<a[^>]*class="result__snippet"[^>]*>(.*?)</a>|<div[^>]*class="result__snippet"[^>]*>(.*?)</div>', raw, re.S)
+        out = []
+        for idx, (href, title_html) in enumerate(matches[:n], 1):
+            title = html.unescape(re.sub(r"<[^>]+>", "", title_html)).strip()
+            snip = ""
+            if idx - 1 < len(snippets):
+                raw_s = snippets[idx - 1][0] or snippets[idx - 1][1]
+                snip = html.unescape(re.sub(r"<[^>]+>", "", raw_s)).strip()[:180]
+            out.append(f"{idx}. {title} — {href}\n   {snip}")
+        return ("[Web Search]\n" + "\n".join(out)) if out else f"No web results for '{q}'."
+    except Exception as e:
+        return f"search error: {e}"

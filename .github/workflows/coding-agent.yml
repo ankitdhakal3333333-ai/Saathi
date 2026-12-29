@@ -38,5 +38,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
           AGENT_GOAL: ${{ inputs.goal }}
         run: python3 .github/scripts/coding_agent.py

@@ -192,6 +192,7 @@ def run_coder(api_key, goal, plan, changed_files, history, max_steps=16):
             '9) {"action":"git_log","limit":10} | {"action":"git_status"} | {"action":"git_diff","path":""}\n'
             '10) {"action":"gh_issues"} | {"action":"gh_prs"} | {"action":"gh_ci_logs"}\n'
             '11) {"action":"fetch_url","url":"https://..."}\n'
+            '11b) {"action":"web_search","query":"<search query>","limit":5}\n'
             '12) {"action":"memory_read"} | {"action":"memory_save","key":"<k>","value":"<v>"}\n'
             '13) {"action":"done","summary":"<short summary>"}\n'
             "Rules: Always read files before editing. Use check_all after editing .py/.js files. Keep edits minimal."
@@ -229,6 +230,8 @@ def run_coder(api_key, goal, plan, changed_files, history, max_steps=16):
             history.append(f"S{step} GH_PRS:\n{mcp_tools.gh_prs()}")
         elif act == "gh_ci_logs":
             history.append(f"S{step} GH_CI_LOGS:\n{mcp_tools.gh_ci_logs()}")
+        elif act == "web_search":
+            history.append(f"S{step} WEB_SEARCH:\n{mcp_tools.web_search(cmd.get('query', ''), cmd.get('limit', 5))}")
         elif act == "fetch_url":
             history.append(f"S{step} FETCH:\n{mcp_tools.fetch_url(cmd.get('url', ''))}")
         elif act == "memory_read":
