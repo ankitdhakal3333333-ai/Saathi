@@ -109,7 +109,7 @@ public class AgentBrain {
         prompt.append("STEP: ").append(step).append("\n");
         if (history != null && !history.isEmpty()) {
             prompt.append("RECENT STEPS:\n");
-            int start = Math.max(0, history.size() - 10);
+            int start = Math.max(0, history.size() - 6);
             for (int i = start; i < history.size(); i++) {
                 prompt.append("- ").append(history.get(i)).append("\n");
             }
@@ -117,7 +117,7 @@ public class AgentBrain {
         String skill = getSkillHint(goal);
         if (!skill.isEmpty()) prompt.append("SKILL:\n").append(skill).append("\n");
         String mapText = uiMap == null ? "" : uiMap;
-        if (mapText.length() > 3500) mapText = mapText.substring(0, 3500);
+        if (mapText.length() > 2800) mapText = mapText.substring(0, 2800);
         prompt.append("UI MAP:\n").append(mapText).append("\n\nRespond with THOUGHT: and ACTION: lines.");
 
         int outTokens = needsHighIq ? 1600 : 700;
@@ -245,8 +245,8 @@ public class AgentBrain {
                 + model + ":generateContent?key=" + apiKey;
         HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
         conn.setRequestMethod("POST");
-        conn.setConnectTimeout(5500);
-        conn.setReadTimeout(12000);
+        conn.setConnectTimeout(4500);
+        conn.setReadTimeout(10000);
         conn.setDoOutput(true);
         conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
 

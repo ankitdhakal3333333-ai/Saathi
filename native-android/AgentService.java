@@ -204,9 +204,9 @@ public class AgentService extends Service {
                 }
                 lastUiHash = uiHash;
 
-                boolean autoVision = savedVision || sameScreenCount >= 1 || (uiMap != null && uiMap.length() < 180);
+                boolean autoVision = savedVision || sameScreenCount >= 2;
                 String shot = autoVision ? acc.takeScreenshotBase64() : null;
-                String mem = AgentMemory.getRecentContext(this, 8);
+                String mem = AgentMemory.getRecentContext(this, 4);
                 List<String> ctxHist = new ArrayList<>(milestones);
                 ctxHist.addAll(history);
                 if (!failedActions.isEmpty()) {
@@ -250,7 +250,7 @@ public class AgentService extends Service {
                         : "";
                 history.add("S" + step + tNote + " " + shortCmd + " -> " + note);
                 if (cmd.startsWith("OPEN|") || cmd.startsWith("PASTE|") || note.contains("App not found")) {
-                    if (milestones.size() >= 10) milestones.remove(0);
+                    if (milestones.size() >= 4) milestones.remove(0);
                     milestones.add("M: " + shortCmd + " (" + note + ")");
                 }
 

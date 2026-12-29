@@ -1,0 +1,38 @@
+name: Saathi Cloud Coding Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      goal:
+        description: "What should Saathi code/fix/add?"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node (for JS syntax check)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Cloud Autonomous Coding Agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENT_GOAL: ${{ inputs.goal }}
+        run: python3 .github/scripts/coding_agent.py
