@@ -196,7 +196,7 @@ public class AgentService extends Service {
                 lastUiHash = uiHash;
 
                 String shot = savedVision ? acc.takeScreenshotBase64() : null;
-                String mem = AgentMemory.getRecentContext(this, 14);
+                String mem = AgentMemory.getRecentContext(this, 8);
                 List<String> ctxHist = new ArrayList<>(milestones);
                 ctxHist.addAll(history);
 
@@ -225,14 +225,18 @@ public class AgentService extends Service {
                 String note = execute(acc, cmd);
                 String shortCmd = cmd.length() > 38 ? cmd.substring(0, 38) + "..." : cmd;
                 updateStatus("S" + step + " [" + res.model + "] " + note);
-                history.add("S" + step + " " + shortCmd + " -> " + note);
+                String tNote = (res.thought != null && !res.thought.isEmpty())
+                        ? " [T: " + (res.thought.length() > 70 ? res.thought.substring(0, 70) + "..." : res.thought) + "]"
+                        : "";
+                history.add("S" + step + tNote + " " + shortCmd + " -> " + note);
                 if (cmd.startsWith("OPEN|") || cmd.startsWith("PASTE|") || note.contains("App not found")) {
                     if (milestones.size() >= 10) milestones.remove(0);
                     milestones.add("M: " + shortCmd + " (" + note + ")");
                 }
 
                 try {
-                    Thread.sleep(cmd.startsWith("OPEN|") ? 1400 : 750);
+                    long pause = cmd.startsWith("OPEN|") ? 950 : (cmd.startsWith("TYPE|") || cmd.startsWith("APPEND|") || cmd.startsWith("PASTE|") ? 350 : 400);
+                    Thread.sleep(pause);
                 } catch (InterruptedException ignored) {}
             }
             if (stopTaskFlag) finishTask("Paused — Ready", false);

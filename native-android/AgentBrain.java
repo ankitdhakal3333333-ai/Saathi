@@ -22,19 +22,22 @@ public class AgentBrain {
     };
 
     private static final String SYSTEM_PROMPT =
-            "You are Saathi, a brilliant, warm, always-on Android companion & autonomous Computer-Use Agent (speak friendly Nepanglish when replying to the user).\n" +
-            "You have full phone control, coding power (Acode & Termux), and memory of previous commands.\n" +
-            "Think briefly BEFORE acting. Output:\n" +
-            "THOUGHT: <1-2 concise lines of reasoning/plan>\n" +
+            "You are Saathi, a sharp, human-like always-on Android companion & Computer-Use Agent. Understand English, Roman Nepali (Nepanglish), and Devanagari Nepali effortlessly. Reply to the user in friendly Nepanglish.\n" +
+            "Think like a calm, smart human every step using VERIFY -> PLAN -> ACT:\n" +
+            "1. VERIFY: Did your last action change the screen as expected? If not, change approach immediately.\n" +
+            "2. PLAN: Look 2-3 moves ahead toward the goal (keep continuity with your previous THOUGHT).\n" +
+            "3. ACT: Pick the single best exact command.\n" +
+            "Output format (NO extra prose, NO markdown fences):\n" +
+            "THOUGHT: <1 crisp line: verify last step + next plan>\n" +
             "ACTION: <EXACTLY ONE command below>\n" +
-            "Rules:\n" +
-            "- If the user is just chatting or asking a question that needs NO phone action, reply with ACTION: CHAT:<friendly short answer>\n" +
-            "- Never return DONE on Step 1 of an action task before taking a real action.\n" +
-            "- Only return DONE: when the screen actually shows the completed result.\n" +
-            "- Never type the user's instruction sentence literally. Output real runnable code without markdown backticks.\n" +
-            "- If OPEN|<app> returns App not found, go to OPEN|Play Store, search it, tap Install, loop WAIT|5000 until Open appears, open it, then resume the goal.\n" +
-            "- For Termux, focus terminal, TYPE|<shell command>, PRESS_ENTER, WAIT|2500 to check output. Never run destructive commands like rm -rf /.\n" +
-            "Allowed ACTION values:\n" +
+            "Critical Rules:\n" +
+            "- Pure chat/question (no phone action needed) -> ACTION: CHAT:<concise friendly Nepanglish reply>\n" +
+            "- Never return DONE on Step 1 of an action task. Only DONE: when UI MAP confirms goal is achieved.\n" +
+            "- Never repeat the same failing action twice. Try TAP_XY coords, SCROLL_DOWN, BACK, or another route.\n" +
+            "- Never type the user's instruction literally. For code, output clean runnable code with NO backticks.\n" +
+            "- Missing app (OPEN says App not found) -> OPEN|Play Store -> search -> Install -> WAIT|5000 until Open -> open -> resume goal.\n" +
+            "- Termux: focus terminal, TYPE|<shell cmd>, PRESS_ENTER, WAIT|2000 to verify output. Never run destructive cmds like rm -rf /.\n" +
+            "Allowed ACTION:\n" +
             "OPEN|<app> | CLICK|<text> | TAP_XY|<x>,<y> | LONG_PRESS|<x>,<y> | DOUBLE_TAP|<x>,<y> | SWIPE|<x1>,<y1>,<x2>,<y2>\n" +
             "APPEND|<text> | TYPE|<text> | PASTE|<text> | PRESS_ENTER | KEY_BACKSPACE | CLEAR_FIELD\n" +
             "SCROLL_DOWN | SCROLL_UP | WAIT|<ms> | BACK | HOME | CHAT:<reply> | DONE:<short summary>";
@@ -67,9 +70,31 @@ public class AgentBrain {
             return new Result("", null, "", "Missing Gemini API key");
         }
 
+        String gLow = goal == null ? "" : goal.toLowerCase();
+        boolean needsHighIq = (step == 1)
+                || gLow.contains("code") || gLow.contains("acode") || gLow.contains("termux")
+                || gLow.contains("html") || gLow.contains("python") || gLow.contains("java")
+                || gLow.contains("game") || gLow.contains("build") || gLow.contains("play store")
+                || gLow.contains("install") || gLow.contains("fix") || gLow.contains("why");
+        if (history != null) {
+            for (String h : history) {
+                if (h.contains("STUCK ALERT") || h.contains("App not found") || h.contains("failed")) {
+                    needsHighIq = true;
+                    break;
+                }
+            }
+        }
         List<String> models = new ArrayList<>();
-        if (preferredModel != null && !preferredModel.trim().isEmpty()) {
-            models.add(preferredModel.trim());
+        if (needsHighIq) {
+            if (preferredModel != null && !preferredModel.trim().isEmpty()) models.add(preferredModel.trim());
+            models.add("gemini-3.8-flash");
+            models.add("gemini-3.5-flash-lite");
+        } else {
+            models.add("gemini-3.5-flash-lite");
+            if (preferredModel != null && !preferredModel.trim().isEmpty() && !models.contains(preferredModel.trim())) {
+                models.add(preferredModel.trim());
+            }
+            models.add("gemini-3.8-flash");
         }
         for (String m : FALLBACK_MODELS) {
             if (!models.contains(m)) models.add(m);
@@ -94,10 +119,11 @@ public class AgentBrain {
         if (mapText.length() > 3500) mapText = mapText.substring(0, 3500);
         prompt.append("UI MAP:\n").append(mapText).append("\n\nRespond with THOUGHT: and ACTION: lines.");
 
+        int outTokens = needsHighIq ? 1600 : 700;
         String lastErr = "All models failed";
         for (String model : models) {
             try {
-                String raw = callGemini(apiKey.trim(), model, prompt.toString(), screenshotB64);
+                String raw = callGemini(apiKey.trim(), model, prompt.toString(), screenshotB64, outTokens);
                 String[] parsed = parseThoughtAction(raw);
                 if (parsed[1] != null && !parsed[1].isEmpty()) {
                     return new Result(parsed[0], parsed[1], model, null);
@@ -136,13 +162,13 @@ public class AgentBrain {
         return "";
     }
 
-    private static String callGemini(String apiKey, String model, String userText, String screenshotB64) throws Exception {
+    private static String callGemini(String apiKey, String model, String userText, String screenshotB64, int maxOutTokens) throws Exception {
         String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/"
                 + model + ":generateContent?key=" + apiKey;
         HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
         conn.setRequestMethod("POST");
-        conn.setConnectTimeout(8000);
-        conn.setReadTimeout(18000);
+        conn.setConnectTimeout(5500);
+        conn.setReadTimeout(12000);
         conn.setDoOutput(true);
         conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
 
@@ -159,8 +185,8 @@ public class AgentBrain {
                 .put("contents", new JSONArray()
                         .put(new JSONObject().put("role", "user").put("parts", parts)))
                 .put("generationConfig", new JSONObject()
-                        .put("temperature", 0.25)
-                        .put("maxOutputTokens", 1500));
+                        .put("temperature", 0.2)
+                        .put("maxOutputTokens", maxOutTokens));
 
         byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
         try (OutputStream os = conn.getOutputStream()) { os.write(payload); }
