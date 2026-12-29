@@ -33,6 +33,7 @@ public class AgentBrain {
             "Critical Rules:\n" +
             "- Pure chat/question (no phone action needed) -> ACTION: CHAT:<concise friendly Nepanglish reply>\n" +
             "- Never return DONE on Step 1 of an action task. Only DONE: when UI MAP confirms goal is achieved.\n" +
+            "- AUTO SELF-HEAL: If screen/UI shows any error, traceback, or failed action, diagnose and fix it immediately and re-run to verify.\n" +
             "- Never repeat the same failing action twice. Try TAP_XY coords, SCROLL_DOWN, BACK, or another route.\n" +
             "- Never type the user's instruction literally. For code, output clean runnable code with NO backticks.\n" +
             "- Missing app (OPEN says App not found) -> OPEN|Play Store -> search -> Install -> WAIT|5000 until Open -> open -> resume goal.\n" +

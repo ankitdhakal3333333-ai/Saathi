@@ -167,6 +167,8 @@ public class AgentService extends Service {
     private void runLoop(String goal) {
         List<String> history = new ArrayList<>();
         List<String> milestones = new ArrayList<>();
+        List<String> failedActions = new ArrayList<>();
+        String prevCmd = "";
         int lastUiHash = 0;
         int sameScreenCount = 0;
 
@@ -183,6 +185,12 @@ public class AgentService extends Service {
                 int uiHash = uiMap != null ? uiMap.hashCode() : 0;
                 if (step > 1 && uiHash == lastUiHash) {
                     sameScreenCount++;
+                    if (!prevCmd.isEmpty() && (prevCmd.startsWith("TAP_XY|") || prevCmd.startsWith("CLICK|") || prevCmd.startsWith("DOUBLE_TAP|") || prevCmd.startsWith("LONG_PRESS|"))) {
+                        if (!failedActions.contains(prevCmd)) {
+                            if (failedActions.size() >= 12) failedActions.remove(0);
+                            failedActions.add(prevCmd);
+                        }
+                    }
                     if (sameScreenCount >= 5) {
                         finishTask("Stuck — tell me next step!", true);
                         return;
@@ -192,13 +200,24 @@ public class AgentService extends Service {
                     }
                 } else {
                     sameScreenCount = 0;
+                    failedActions.clear();
                 }
                 lastUiHash = uiHash;
 
-                String shot = savedVision ? acc.takeScreenshotBase64() : null;
+                boolean autoVision = savedVision || sameScreenCount >= 1 || (uiMap != null && uiMap.length() < 180);
+                String shot = autoVision ? acc.takeScreenshotBase64() : null;
                 String mem = AgentMemory.getRecentContext(this, 8);
                 List<String> ctxHist = new ArrayList<>(milestones);
                 ctxHist.addAll(history);
+                if (!failedActions.isEmpty()) {
+                    ctxHist.add("AVOID FAILED ACTIONS (screen unchanged): " + failedActions.toString() + " — try a different button, coords, SCROLL_DOWN, or BACK.");
+                }
+                if (uiMap != null) {
+                    String uLow = uiMap.toLowerCase();
+                    if (uLow.contains("syntaxerror") || uLow.contains("traceback") || uLow.contains("exception") || uLow.contains("error:") || uLow.contains("exit code") || uLow.contains("command not found") || uLow.contains("cannot find")) {
+                        ctxHist.add("AUTO BUG-FIX ALERT: Error text detected on screen. Diagnose the root cause, fix the code/command immediately, re-run, and verify.");
+                    }
+                }
 
                 updateStatus("S" + step + ": Thinking...");
                 AgentBrain.Result res = AgentBrain.nextAction(
@@ -222,6 +241,7 @@ public class AgentService extends Service {
                     return;
                 }
 
+                prevCmd = cmd;
                 String note = execute(acc, cmd);
                 String shortCmd = cmd.length() > 38 ? cmd.substring(0, 38) + "..." : cmd;
                 updateStatus("S" + step + " [" + res.model + "] " + note);
