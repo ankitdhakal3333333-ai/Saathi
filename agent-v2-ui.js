@@ -1,3 +1,8 @@
+/**
+ * Saathi Agent v2 - Autonomous Mobile Computer-Use Agent Interface
+ * Provides floating FAB and panel UI to control autonomous Android UI navigation,
+ * supporting Gemini and OpenRouter vision models, native Accessibility bridge, and overlay HUD.
+ */
 (function () {
   if (document.getElementById('saathi-agent-v2-fab')) return;
 
