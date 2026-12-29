@@ -8,215 +8,346 @@ import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class AgentService extends Service {
     public static final String ACTION_START = "__PKG__.AGENT_START";
+    public static final String ACTION_CMD = "__PKG__.AGENT_CMD";
     public static final String ACTION_STOP = "__PKG__.AGENT_STOP";
+    public static final String ACTION_POWER_OFF = "__PKG__.AGENT_POWER_OFF";
     private static final String CHANNEL_ID = "saathi_agent_v2";
     private static final int NOTIF_ID = 2026;
 
     public static volatile boolean running = false;
+    public static volatile boolean alive = false;
     public static volatile String lastStatus = "Idle";
     public static volatile int lastStep = 0;
 
     private Thread worker;
-    private volatile boolean stopFlag = false;
+    private volatile boolean stopTaskFlag = false;
+    private String savedApiKey = "";
+    private String savedModel = "gemini-3.8-flash";
+    private boolean savedVision = false;
+
     private FloatingHud hud;
+    private PowerManager.WakeLock wakeLock;
+    private TextToSpeech tts;
+    private SpeechRecognizer sr;
+    private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
     public void onCreate() {
         super.onCreate();
+        alive = true;
         ensureChannel();
-        hud = new FloatingHud(this, this::requestStop);
+        initTts();
+        hud = new FloatingHud(this, new FloatingHud.Listener() {
+            @Override public void onCommand(String text) { launchTask(text); }
+            @Override public void onMic() { startVoiceListen(); }
+            @Override public void onStopTask() { stopCurrentTask("Paused — Ready"); }
+            @Override public void onPowerOff() { powerOff(); }
+        });
+    }
+
+    private void initTts() {
+        try {
+            tts = new TextToSpeech(this, status -> {
+                if (status == TextToSpeech.SUCCESS && tts != null) {
+                    tts.setLanguage(Locale.US);
+                    tts.setSpeechRate(1.03f);
+                }
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    private void speak(String text) {
+        if (tts == null || text == null || text.trim().isEmpty()) return;
+        try {
+            String t = text.length() > 160 ? text.substring(0, 160) : text;
+            tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "saathi_" + System.currentTimeMillis());
+        } catch (Throwable ignored) {}
+    }
+
+    private void startVoiceListen() {
+        main.post(() -> {
+            try {
+                if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                    updateStatus("Voice not available on device");
+                    return;
+                }
+                if (sr != null) { try { sr.destroy(); } catch (Throwable ignored) {} }
+                sr = SpeechRecognizer.createSpeechRecognizer(this);
+                sr.setRecognitionListener(new RecognitionListener() {
+                    @Override public void onReadyForSpeech(Bundle params) { updateStatus("Listening..."); }
+                    @Override public void onBeginningOfSpeech() {}
+                    @Override public void onRmsChanged(float rmsdB) {}
+                    @Override public void onBufferReceived(byte[] buffer) {}
+                    @Override public void onEndOfSpeech() { updateStatus("Processing voice..."); }
+                    @Override public void onError(int error) { updateStatus("Ready (tap mic to retry)"); }
+                    @Override public void onResults(Bundle results) {
+                        ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                        if (list != null && !list.isEmpty()) {
+                            String heard = list.get(0).trim();
+                            if (!heard.isEmpty()) launchTask(heard);
+                        } else {
+                            updateStatus("Ready");
+                        }
+                    }
+                    @Override public void onPartialResults(Bundle partialResults) {}
+                    @Override public void onEvent(int eventType, Bundle params) {}
+                });
+                Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
+                sr.startListening(i);
+            } catch (Throwable e) {
+                updateStatus("Mic permission needed");
+            }
+        });
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String act = intent != null ? intent.getAction() : "";
-        if (ACTION_STOP.equals(act)) {
-            requestStop();
+        if (ACTION_POWER_OFF.equals(act)) {
+            powerOff();
             return START_NOT_STICKY;
         }
+        if (ACTION_STOP.equals(act)) {
+            stopCurrentTask("Paused — Ready");
+            return START_STICKY;
+        }
+
+        if (intent != null) {
+            String k = intent.getStringExtra("apiKey");
+            if (k != null && !k.trim().isEmpty()) savedApiKey = k.trim();
+            String m = intent.getStringExtra("model");
+            if (m != null && !m.trim().isEmpty()) savedModel = m.trim();
+            if (intent.hasExtra("vision")) savedVision = intent.getBooleanExtra("vision", false);
+        }
+
+        startFg("Saathi Ready");
+        hud.show("● Ready");
 
         String goal = intent != null ? intent.getStringExtra("goal") : "";
-        String apiKey = intent != null ? intent.getStringExtra("apiKey") : "";
-        String model = intent != null ? intent.getStringExtra("model") : "";
-        boolean vision = intent != null && intent.getBooleanExtra("vision", false);
-        int maxSteps = intent != null ? intent.getIntExtra("maxSteps", 36) : 36;
-        if (maxSteps < 3) maxSteps = 3;
-        if (maxSteps > 60) maxSteps = 60;
-
-        startFg("Saathi Agent running...");
-        if (goal == null || goal.trim().isEmpty()) {
-            finish("Empty goal");
-            return START_NOT_STICKY;
+        if (goal != null && !goal.trim().isEmpty()) {
+            launchTask(goal.trim());
         }
+        return START_STICKY;
+    }
 
-        stopFlag = true;
+    private void launchTask(String goal) {
+        stopTaskFlag = true;
         if (worker != null && worker.isAlive()) {
             try { worker.join(400); } catch (InterruptedException ignored) {}
         }
-
-        stopFlag = false;
+        AgentMemory.add(this, "user", goal);
+        stopTaskFlag = false;
         running = true;
         lastStep = 0;
-        updateStatus("Starting...");
-        hud.show("Starting agent...");
-
-        final String fGoal = goal.trim();
-        final String fKey = apiKey != null ? apiKey.trim() : "";
-        final String fModel = model != null ? model.trim() : "";
-        final boolean fVision = vision;
-        final int fMax = maxSteps;
-
-        worker = new Thread(() -> runLoop(fGoal, fKey, fModel, fVision, fMax), "SaathiAgentLoop");
+        updateStatus("Thinking...");
+        hud.show("Thinking...");
+        acquireWakeLock();
+        worker = new Thread(() -> runLoop(goal), "SaathiAgentLoop");
         worker.start();
-        return START_NOT_STICKY;
     }
 
-    private void runLoop(String goal, String apiKey, String model, boolean vision, int maxSteps) {
+    private void runLoop(String goal) {
         List<String> history = new ArrayList<>();
+        List<String> milestones = new ArrayList<>();
         int lastUiHash = 0;
         int sameScreenCount = 0;
+
         try {
-            for (int step = 1; step <= maxSteps && !stopFlag; step++) {
+            for (int step = 1; !stopTaskFlag; step++) {
                 lastStep = step;
                 AgentAccessibilityService acc = AgentAccessibilityService.instance;
                 if (acc == null) {
-                    finish("Enable Accessibility first");
+                    finishTask("Enable Accessibility first", true);
                     return;
                 }
 
-                updateStatus("S" + step + ": Observing...");
                 String uiMap = acc.getUiMap(75);
-                String shot = vision ? acc.takeScreenshotBase64() : null;
-
                 int uiHash = uiMap != null ? uiMap.hashCode() : 0;
                 if (step > 1 && uiHash == lastUiHash) {
                     sameScreenCount++;
+                    if (sameScreenCount >= 5) {
+                        finishTask("Stuck — tell me next step!", true);
+                        return;
+                    }
                     if (sameScreenCount >= 2) {
-                        history.add("STUCK ALERT: Screen unchanged for " + sameScreenCount + " steps! Try TAP_XY, SCROLL_DOWN, BACK, or a different action.");
+                        history.add("STUCK ALERT: Screen unchanged " + sameScreenCount + "x! Try TAP_XY, SCROLL_DOWN, BACK, or another path.");
                     }
                 } else {
                     sameScreenCount = 0;
                 }
                 lastUiHash = uiHash;
 
+                String shot = savedVision ? acc.takeScreenshotBase64() : null;
+                String mem = AgentMemory.getRecentContext(this, 14);
+                List<String> ctxHist = new ArrayList<>(milestones);
+                ctxHist.addAll(history);
+
                 updateStatus("S" + step + ": Thinking...");
                 AgentBrain.Result res = AgentBrain.nextAction(
-                        apiKey, model, goal, step, maxSteps, uiMap, shot, history);
+                        savedApiKey, savedModel, goal, step, mem, uiMap, shot, ctxHist);
 
-                if (stopFlag) break;
+                if (stopTaskFlag) break;
                 if (res.error != null || res.action == null) {
-                    finish("Error: " + (res.error != null ? res.error : "no action"));
+                    finishTask("Error: " + (res.error != null ? res.error : "no action"), true);
                     return;
                 }
 
                 String cmd = res.action.trim();
+                if (cmd.startsWith("CHAT:")) {
+                    String reply = cmd.substring(5).trim();
+                    finishTask(reply, true);
+                    return;
+                }
                 if (cmd.startsWith("DONE:")) {
-                    finish("Done: " + cmd.substring(5).trim());
+                    String summary = cmd.substring(5).trim();
+                    finishTask("Done: " + summary, true);
                     return;
                 }
 
                 String note = execute(acc, cmd);
                 String shortCmd = cmd.length() > 38 ? cmd.substring(0, 38) + "..." : cmd;
-                updateStatus("S" + step + "/" + maxSteps + " [" + res.model + "] " + note);
+                updateStatus("S" + step + " [" + res.model + "] " + note);
                 history.add("S" + step + " " + shortCmd + " -> " + note);
+                if (cmd.startsWith("OPEN|") || cmd.startsWith("PASTE|") || note.contains("App not found")) {
+                    if (milestones.size() >= 10) milestones.remove(0);
+                    milestones.add("M: " + shortCmd + " (" + note + ")");
+                }
 
                 try {
                     Thread.sleep(cmd.startsWith("OPEN|") ? 1400 : 750);
                 } catch (InterruptedException ignored) {}
             }
-            finish(stopFlag ? "Stopped" : "Max steps reached");
+            if (stopTaskFlag) finishTask("Paused — Ready", false);
         } catch (Throwable e) {
-            finish("Crash: " + e.getMessage());
+            finishTask("Error: " + e.getMessage(), true);
         }
     }
 
     private String execute(AgentAccessibilityService acc, String cmd) {
-        if (cmd.startsWith("OPEN|")) {
-            return acc.openAppByName(this, cmd.substring(5).trim());
-        } else if (cmd.startsWith("TAP_XY|")) {
+        if (cmd.startsWith("OPEN|")) return acc.openAppByName(this, cmd.substring(5).trim());
+        if (cmd.startsWith("TAP_XY|")) {
             try {
                 String[] xy = cmd.substring(7).trim().split(",");
-                int x = Integer.parseInt(xy[0].trim());
-                int y = Integer.parseInt(xy[1].trim());
+                int x = Integer.parseInt(xy[0].trim()), y = Integer.parseInt(xy[1].trim());
                 return acc.tapXY(x, y) ? "Tapped (" + x + "," + y + ")" : "Tap failed";
-            } catch (Throwable e) {
-                return "Bad TAP_XY coords";
-            }
-        } else if (cmd.startsWith("LONG_PRESS|")) {
+            } catch (Throwable e) { return "Bad TAP_XY"; }
+        }
+        if (cmd.startsWith("LONG_PRESS|")) {
             try {
                 String[] p = cmd.substring(11).trim().split(",");
-                int x = Integer.parseInt(p[0].trim());
-                int y = Integer.parseInt(p[1].trim());
+                int x = Integer.parseInt(p[0].trim()), y = Integer.parseInt(p[1].trim());
                 long ms = p.length >= 3 ? Long.parseLong(p[2].trim()) : 650L;
-                return acc.longPressXY(x, y, ms) ? "Long-pressed (" + x + "," + y + ")" : "Long-press failed";
-            } catch (Throwable e) {
-                return "Bad LONG_PRESS args";
-            }
-        } else if (cmd.startsWith("DOUBLE_TAP|")) {
+                return acc.longPressXY(x, y, ms) ? "Long-pressed" : "Long-press failed";
+            } catch (Throwable e) { return "Bad LONG_PRESS"; }
+        }
+        if (cmd.startsWith("DOUBLE_TAP|")) {
             try {
                 String[] p = cmd.substring(11).trim().split(",");
-                int x = Integer.parseInt(p[0].trim());
-                int y = Integer.parseInt(p[1].trim());
-                return acc.doubleTapXY(x, y) ? "Double-tapped (" + x + "," + y + ")" : "Double-tap failed";
-            } catch (Throwable e) {
-                return "Bad DOUBLE_TAP args";
-            }
-        } else if (cmd.startsWith("SWIPE|")) {
+                int x = Integer.parseInt(p[0].trim()), y = Integer.parseInt(p[1].trim());
+                return acc.doubleTapXY(x, y) ? "Double-tapped" : "Double-tap failed";
+            } catch (Throwable e) { return "Bad DOUBLE_TAP"; }
+        }
+        if (cmd.startsWith("SWIPE|")) {
             try {
                 String[] p = cmd.substring(6).trim().split(",");
-                int x1 = Integer.parseInt(p[0].trim());
-                int y1 = Integer.parseInt(p[1].trim());
-                int x2 = Integer.parseInt(p[2].trim());
-                int y2 = Integer.parseInt(p[3].trim());
-                long ms = p.length >= 5 ? Long.parseLong(p[4].trim()) : 320L;
-                return acc.swipe(x1, y1, x2, y2, ms) ? "Swiped" : "Swipe failed";
-            } catch (Throwable e) {
-                return "Bad SWIPE args";
-            }
-        } else if (cmd.equals("PRESS_ENTER")) {
-            return acc.pressEnter() ? "Pressed Enter" : "Enter failed";
-        } else if (cmd.equals("KEY_BACKSPACE")) {
-            return acc.backspaceFocused() ? "Backspace" : "No focused input";
-        } else if (cmd.equals("CLEAR_FIELD")) {
-            return acc.clearFocused() ? "Cleared field" : "No focused input";
-        } else if (cmd.startsWith("CLICK|")) {
-            return acc.clickByText(cmd.substring(6).trim()) ? "Clicked" : "Not found";
-        } else if (cmd.startsWith("APPEND|")) {
+                return acc.swipe(Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()),
+                        Integer.parseInt(p[2].trim()), Integer.parseInt(p[3].trim()),
+                        p.length >= 5 ? Long.parseLong(p[4].trim()) : 320L) ? "Swiped" : "Swipe failed";
+            } catch (Throwable e) { return "Bad SWIPE"; }
+        }
+        if (cmd.equals("PRESS_ENTER")) return acc.pressEnter() ? "Enter" : "Enter failed";
+        if (cmd.equals("KEY_BACKSPACE")) return acc.backspaceFocused() ? "Backspace" : "No input";
+        if (cmd.equals("CLEAR_FIELD")) return acc.clearFocused() ? "Cleared" : "No input";
+        if (cmd.startsWith("CLICK|")) return acc.clickByText(cmd.substring(6).trim()) ? "Clicked" : "Not found";
+        if (cmd.startsWith("APPEND|")) {
             String txt = cmd.substring(7).replace("\\n", "\n").replace("\\t", "\t");
             boolean ok = acc.appendTextIntoFocused(txt);
             if (!ok) ok = acc.pasteIntoFocused(this, txt);
             return ok ? "Appended" : "No focused input";
-        } else if (cmd.startsWith("TYPE|")) {
+        }
+        if (cmd.startsWith("TYPE|")) {
             String txt = cmd.substring(5).replace("\\n", "\n").replace("\\t", "\t");
             return acc.typeIntoFocused(txt) ? "Typed" : "No focused input";
-        } else if (cmd.startsWith("PASTE|")) {
+        }
+        if (cmd.startsWith("PASTE|")) {
             String txt = cmd.substring(6).replace("\\n", "\n").replace("\\t", "\t");
             return acc.pasteIntoFocused(this, txt) ? "Pasted" : "Paste failed";
-        } else if (cmd.equals("WAIT") || cmd.startsWith("WAIT|")) {
-            long ms = 900;
+        }
+        if (cmd.equals("WAIT") || cmd.startsWith("WAIT|")) {
+            long ms = 1000;
             if (cmd.startsWith("WAIT|")) {
                 try { ms = Long.parseLong(cmd.substring(5).trim()); } catch (Exception ignored) {}
-                ms = Math.max(200, Math.min(ms, 4000));
+                ms = Math.max(200, Math.min(ms, 6000));
             }
             try { Thread.sleep(ms); } catch (InterruptedException ignored) {}
             return "Waited " + ms + "ms";
-        } else if (cmd.equals("SCROLL_DOWN")) {
-            return acc.scroll(true) ? "Scrolled down" : "Scroll failed";
-        } else if (cmd.equals("SCROLL_UP")) {
-            return acc.scroll(false) ? "Scrolled up" : "Scroll failed";
-        } else if (cmd.equals("BACK")) {
-            return acc.goBack() ? "Back" : "Back failed";
-        } else if (cmd.equals("HOME")) {
-            return acc.goHome() ? "Home" : "Home failed";
         }
+        if (cmd.equals("SCROLL_DOWN")) return acc.scroll(true) ? "Scrolled down" : "Scroll failed";
+        if (cmd.equals("SCROLL_UP")) return acc.scroll(false) ? "Scrolled up" : "Scroll failed";
+        if (cmd.equals("BACK")) return acc.goBack() ? "Back" : "Back failed";
+        if (cmd.equals("HOME")) return acc.goHome() ? "Home" : "Home failed";
         return "Ignored: " + cmd;
+    }
+
+    private void finishTask(String msg, boolean voiceReply) {
+        running = false;
+        releaseWakeLock();
+        AgentMemory.add(this, "saathi", msg);
+        updateStatus("● " + msg);
+        if (voiceReply) speak(msg);
+    }
+
+    private void stopCurrentTask(String msg) {
+        stopTaskFlag = true;
+        running = false;
+        releaseWakeLock();
+        updateStatus("● " + msg);
+    }
+
+    private void powerOff() {
+        stopTaskFlag = true;
+        running = false;
+        alive = false;
+        releaseWakeLock();
+        if (hud != null) hud.hide();
+        try { if (sr != null) sr.destroy(); } catch (Throwable ignored) {}
+        try { if (tts != null) tts.shutdown(); } catch (Throwable ignored) {}
+        try { stopForeground(STOP_FOREGROUND_REMOVE); } catch (Throwable ignored) {}
+        stopSelf();
+    }
+
+    private void acquireWakeLock() {
+        try {
+            releaseWakeLock();
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null) {
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Saathi::AgentWakeLock");
+                wakeLock.acquire(20 * 60 * 1000L);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void releaseWakeLock() {
+        try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); } catch (Throwable ignored) {}
+        wakeLock = null;
     }
 
     private void updateStatus(String msg) {
@@ -225,44 +356,27 @@ public class AgentService extends Service {
         notifyText(msg);
     }
 
-    private void requestStop() {
-        stopFlag = true;
-        finish("Stopped by user");
-    }
-
-    private void finish(String msg) {
-        running = false;
-        lastStatus = msg;
-        if (hud != null) hud.hide();
-        notifyText(msg);
-        try { stopForeground(STOP_FOREGROUND_DETACH); } catch (Throwable ignored) {}
-        stopSelf();
-    }
-
     private void ensureChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "Saathi Agent v2", NotificationManager.IMPORTANCE_LOW);
+                    CHANNEL_ID, "Saathi Always-On Companion", NotificationManager.IMPORTANCE_LOW);
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
         }
     }
 
     private Notification buildNotif(String text) {
-        Intent stopIntent = new Intent(this, AgentService.class).setAction(ACTION_STOP);
-        PendingIntent stopPi = PendingIntent.getService(
-                this, 1, stopIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
+        Intent offIntent = new Intent(this, AgentService.class).setAction(ACTION_POWER_OFF);
+        PendingIntent offPi = PendingIntent.getService(
+                this, 2, offIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
-
-        return b.setContentTitle("Saathi Computer-Use Agent")
+        return b.setContentTitle("Saathi Companion (Always-On)")
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_compass)
-                .setOngoing(running)
-                .addAction(android.R.drawable.ic_media_pause, "Stop", stopPi)
+                .setOngoing(true)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Power Off", offPi)
                 .build();
     }
 
@@ -282,16 +396,17 @@ public class AgentService extends Service {
         } catch (Throwable ignored) {}
     }
 
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
+    @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override
     public void onDestroy() {
-        stopFlag = true;
+        stopTaskFlag = true;
         running = false;
+        alive = false;
+        releaseWakeLock();
         if (hud != null) hud.hide();
+        try { if (sr != null) sr.destroy(); } catch (Throwable ignored) {}
+        try { if (tts != null) tts.shutdown(); } catch (Throwable ignored) {}
         super.onDestroy();
     }
 }

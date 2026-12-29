@@ -29,6 +29,8 @@ def patch_manifest(manifest_path):
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.WAKE_LOCK",
+        "android.permission.RECORD_AUDIO",
     ]
     for p in perms:
         if p not in txt:
@@ -110,6 +112,24 @@ public class AgentBridge {{
     }}
 
     @JavascriptInterface
+    public String getHistory() {{
+        return AgentMemory.getFullHistoryText(ctx);
+    }}
+
+    @JavascriptInterface
+    public void clearHistory() {{
+        AgentMemory.clear(ctx);
+    }}
+
+    @JavascriptInterface
+    public String powerOff() {{
+        Intent i = new Intent(ctx, AgentService.class);
+        i.setAction(AgentService.ACTION_POWER_OFF);
+        ctx.startService(i);
+        return "Powered off";
+    }}
+
+    @JavascriptInterface
     public void openAccessibility() {{
         Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -178,7 +198,7 @@ def main():
     os.makedirs(java_dir, exist_ok=True)
     os.makedirs(res_xml, exist_ok=True)
 
-    for jf in ["AgentAccessibilityService.java", "AgentBrain.java", "FloatingHud.java", "AgentService.java"]:
+    for jf in ["AgentAccessibilityService.java", "AgentMemory.java", "AgentBrain.java", "FloatingHud.java", "AgentService.java"]:
         src = open(os.path.join("native-android", jf), encoding="utf-8").read().replace("__PKG__", pkg)
         open(os.path.join(java_dir, jf), "w", encoding="utf-8").write(src)
     shutil.copyfile(

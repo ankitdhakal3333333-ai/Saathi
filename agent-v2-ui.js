@@ -29,7 +29,9 @@
       '<button id="av2-acc" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Accessibility</button>' +
       '<button id="av2-ovr" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Overlay HUD</button>' +
     '</div>' +
-    '<div id="av2-status" style="font-size:11px;color:#93c5fd;min-height:16px;word-break:break-word;">Idle</div>';
+    '<div id="av2-status" style="font-size:11px;color:#93c5fd;min-height:16px;word-break:break-word;margin-bottom:6px;">Idle</div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;"><span style="font-size:10px;color:#94a3b8;">Saved History</span><button id="av2-hclear" style="background:none;border:none;color:#64748b;font-size:10px;cursor:pointer;">Clear</button></div>' +
+    '<pre id="av2-hist" style="margin:0;max-height:110px;overflow:auto;background:#020617;border:1px solid #1e293b;border-radius:8px;padding:6px;font-size:10px;line-height:1.35;color:#cbd5e1;white-space:pre-wrap;word-break:break-word;">Loading...</pre>';
   document.body.appendChild(panel);
 
   const keyInput = document.getElementById('av2-key');
@@ -62,13 +64,14 @@
     if (!bridge()) { statusEl.textContent = 'APK ma matra background agent chalcha.'; return; }
     statusEl.textContent = bridge().start(goal, key, vision, '', 36);
   };
+  document.getElementById('av2-hclear').onclick = () => { if (bridge() && bridge().clearHistory) bridge().clearHistory(); document.getElementById('av2-hist').textContent = 'Cleared.'; };
   document.getElementById('av2-stop').onclick = () => {
     if (bridge()) statusEl.textContent = bridge().stop();
   };
 
   setInterval(() => {
     if (panel.style.display !== 'none' && bridge()) {
-      try { statusEl.textContent = bridge().status(); } catch (e) {}
+      try { statusEl.textContent = bridge().status(); if (bridge().getHistory) { const h = document.getElementById('av2-hist'); h.textContent = bridge().getHistory(); h.scrollTop = h.scrollHeight; } } catch (e) {}
     }
   }, 1500);
 })();

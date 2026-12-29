@@ -14,22 +14,34 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class FloatingHud {
+    public interface Listener {
+        void onCommand(String text);
+        void onMic();
+        void onStopTask();
+        void onPowerOff();
+    }
+
     private final Context ctx;
     private final WindowManager wm;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable onStop;
-    private LinearLayout root;
-    private TextView statusView;
-    private WindowManager.LayoutParams lp;
+    private final Listener listener;
 
-    public FloatingHud(Context ctx, Runnable onStop) {
+    private LinearLayout root;
+    private LinearLayout inputRow;
+    private TextView statusView;
+    private EditText inputBox;
+    private WindowManager.LayoutParams lp;
+    private boolean expanded = false;
+
+    public FloatingHud(Context ctx, Listener listener) {
         this.ctx = ctx.getApplicationContext();
         this.wm = (WindowManager) this.ctx.getSystemService(Context.WINDOW_SERVICE);
-        this.onStop = onStop;
+        this.listener = listener;
     }
 
     private int dp(int v) {
@@ -43,20 +55,21 @@ public class FloatingHud {
                 if (statusView != null) statusView.setText(initialText);
                 return;
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(ctx)) {
-                return;
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(ctx)) return;
             try {
-                LinearLayout pill = new LinearLayout(ctx);
-                pill.setOrientation(LinearLayout.HORIZONTAL);
-                pill.setGravity(Gravity.CENTER_VERTICAL);
-                pill.setPadding(dp(12), dp(8), dp(10), dp(8));
+                LinearLayout container = new LinearLayout(ctx);
+                container.setOrientation(LinearLayout.VERTICAL);
 
                 GradientDrawable bg = new GradientDrawable();
-                bg.setColor(Color.parseColor("#E6111827"));
-                bg.setCornerRadius(dp(24));
-                bg.setStroke(dp(1), Color.parseColor("#6638BDF8"));
-                pill.setBackground(bg);
+                bg.setColor(Color.parseColor("#EB0F172A"));
+                bg.setCornerRadius(dp(18));
+                bg.setStroke(dp(1), Color.parseColor("#7738BDF8"));
+                container.setBackground(bg);
+                container.setPadding(dp(10), dp(7), dp(10), dp(7));
+
+                LinearLayout top = new LinearLayout(ctx);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
 
                 View dot = new View(ctx);
                 GradientDrawable dotBg = new GradientDrawable();
@@ -64,8 +77,8 @@ public class FloatingHud {
                 dotBg.setColor(Color.parseColor("#38BDF8"));
                 dot.setBackground(dotBg);
                 LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(8), dp(8));
-                dotLp.setMargins(0, 0, dp(8), 0);
-                pill.addView(dot, dotLp);
+                dotLp.setMargins(0, 0, dp(7), 0);
+                top.addView(dot, dotLp);
 
                 statusView = new TextView(ctx);
                 statusView.setText(initialText);
@@ -73,18 +86,53 @@ public class FloatingHud {
                 statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                 statusView.setSingleLine(true);
                 statusView.setEllipsize(TextUtils.TruncateAt.END);
-                statusView.setMaxWidth(dp(185));
-                pill.addView(statusView);
+                statusView.setMaxWidth(dp(180));
+                statusView.setOnClickListener(v -> toggleExpand());
+                top.addView(statusView);
 
-                TextView stopBtn = new TextView(ctx);
-                stopBtn.setText(" ■ ");
-                stopBtn.setTextColor(Color.parseColor("#F87171"));
-                stopBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-                stopBtn.setPadding(dp(8), dp(2), dp(2), dp(2));
-                stopBtn.setOnClickListener(v -> {
-                    if (onStop != null) onStop.run();
+                TextView micBtn = makeIconBtn("🎤", "#38BDF8", v -> {
+                    if (listener != null) listener.onMic();
                 });
-                pill.addView(stopBtn);
+                TextView stopBtn = makeIconBtn("■", "#FBBF24", v -> {
+                    if (listener != null) listener.onStopTask();
+                });
+                TextView offBtn = makeIconBtn("✕", "#F87171", v -> {
+                    if (listener != null) listener.onPowerOff();
+                });
+                top.addView(micBtn);
+                top.addView(stopBtn);
+                top.addView(offBtn);
+                container.addView(top);
+
+                inputRow = new LinearLayout(ctx);
+                inputRow.setOrientation(LinearLayout.HORIZONTAL);
+                inputRow.setGravity(Gravity.CENTER_VERTICAL);
+                inputRow.setVisibility(View.GONE);
+                LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                rowLp.setMargins(0, dp(6), 0, 0);
+
+                inputBox = new EditText(ctx);
+                inputBox.setHint("Next command...");
+                inputBox.setHintTextColor(Color.parseColor("#94A3B8"));
+                inputBox.setTextColor(Color.WHITE);
+                inputBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                inputBox.setSingleLine(true);
+                inputBox.setBackgroundColor(Color.parseColor("#1E293B"));
+                inputBox.setPadding(dp(8), dp(6), dp(8), dp(6));
+                LinearLayout.LayoutParams edLp = new LinearLayout.LayoutParams(dp(190), LinearLayout.LayoutParams.WRAP_CONTENT);
+                inputRow.addView(inputBox, edLp);
+
+                TextView sendBtn = makeIconBtn(" ➤ ", "#22C55E", v -> {
+                    String cmd = inputBox.getText().toString().trim();
+                    if (!cmd.isEmpty() && listener != null) {
+                        inputBox.setText("");
+                        collapse();
+                        listener.onCommand(cmd);
+                    }
+                });
+                inputRow.addView(sendBtn);
+                container.addView(inputRow, rowLp);
 
                 int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                         ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -98,19 +146,17 @@ public class FloatingHud {
                                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                         PixelFormat.TRANSLUCENT);
                 lp.gravity = Gravity.TOP | Gravity.START;
-                lp.x = dp(12);
-                lp.y = dp(90);
+                lp.x = dp(10);
+                lp.y = dp(86);
 
-                pill.setOnTouchListener(new View.OnTouchListener() {
+                top.setOnTouchListener(new View.OnTouchListener() {
                     int initX, initY;
                     float downX, downY;
                     @Override
                     public boolean onTouch(View v, MotionEvent e) {
                         if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                            initX = lp.x;
-                            initY = lp.y;
-                            downX = e.getRawX();
-                            downY = e.getRawY();
+                            initX = lp.x; initY = lp.y;
+                            downX = e.getRawX(); downY = e.getRawY();
                             return false;
                         } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
                             lp.x = initX + (int) (e.getRawX() - downX);
@@ -122,10 +168,41 @@ public class FloatingHud {
                     }
                 });
 
-                wm.addView(pill, lp);
-                root = pill;
+                wm.addView(container, lp);
+                root = container;
             } catch (Throwable ignored) {}
         });
+    }
+
+    private TextView makeIconBtn(String txt, String color, View.OnClickListener click) {
+        TextView tv = new TextView(ctx);
+        tv.setText(txt);
+        tv.setTextColor(Color.parseColor(color));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tv.setPadding(dp(7), dp(2), dp(3), dp(2));
+        tv.setOnClickListener(click);
+        return tv;
+    }
+
+    private void toggleExpand() {
+        if (expanded) collapse(); else expand();
+    }
+
+    private void expand() {
+        if (root == null || inputRow == null) return;
+        expanded = true;
+        inputRow.setVisibility(View.VISIBLE);
+        lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        try { wm.updateViewLayout(root, lp); } catch (Throwable ignored) {}
+        inputBox.requestFocus();
+    }
+
+    private void collapse() {
+        if (root == null || inputRow == null) return;
+        expanded = false;
+        inputRow.setVisibility(View.GONE);
+        lp.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        try { wm.updateViewLayout(root, lp); } catch (Throwable ignored) {}
     }
 
     public void update(final String text) {
@@ -140,6 +217,9 @@ public class FloatingHud {
                 try { wm.removeView(root); } catch (Throwable ignored) {}
                 root = null;
                 statusView = null;
+                inputRow = null;
+                inputBox = null;
+                expanded = false;
             }
         });
     }
