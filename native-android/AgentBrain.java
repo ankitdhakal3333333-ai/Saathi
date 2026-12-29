@@ -1,3 +1,4 @@
+// AgentBrain - Core decision-making and reasoning engine for Saathi Android agent
 package __PKG__;
 
 import org.json.JSONArray;

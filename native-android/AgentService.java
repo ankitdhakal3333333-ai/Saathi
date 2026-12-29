@@ -1,3 +1,4 @@
+// AgentService - Foreground service managing autonomous execution loops, HUD, TTS, and Accessibility
 package __PKG__;
 
 import android.app.Notification;
