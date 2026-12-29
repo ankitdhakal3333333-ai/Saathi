@@ -1,3 +1,4 @@
+// Helper class for managing agent history and context memory in the Android app.
 package __PKG__;
 
 import android.content.Context;

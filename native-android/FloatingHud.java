@@ -1,3 +1,4 @@
+// Floating HUD controller for displaying agent status and interactive controls.
 package __PKG__;
 
 import android.content.Context;
