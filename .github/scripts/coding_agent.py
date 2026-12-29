@@ -1,4 +1,5 @@
 import json
+import time
 import os
 import subprocess
 import sys
@@ -17,8 +18,8 @@ ALLOWED_PREFIXES = (
     ".github/skills/",
 )
 
-MODELS_SMART = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
-MODELS_FAST = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"]
+MODELS_SMART = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite"]
+MODELS_FAST = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]
 
 def is_allowed(path):
     p = path.replace("\\", "/").lstrip("./")
@@ -38,25 +39,30 @@ def list_allowed_files():
 
 def call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=4096):
     last_err = None
-    for model in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        body = {
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.12, "maxOutputTokens": max_tokens},
-        }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(body).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=55) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                return data["candidates"][0]["content"]["parts"][0]["text"].strip(), model
-        except Exception as e:
-            last_err = f"{model}: {e}"
-            print(last_err)
+    for attempt in range(2):
+        for model in models:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+            body = {
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0.12, "maxOutputTokens": max_tokens},
+            }
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=55) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    return data["candidates"][0]["content"]["parts"][0]["text"].strip(), model
+            except Exception as e:
+                last_err = f"{model}: {e}"
+                print(last_err)
+                time.sleep(0.8)
+        if attempt == 0:
+            print("[RETRY] All models busy (429/503) — waiting 5s before retry...")
+            time.sleep(5)
     return None, last_err
 
 def extract_json(raw):
@@ -183,6 +189,7 @@ def run_coder(api_key, goal, plan, changed_files, history, max_steps=16):
             "Rules: Always read files before editing. Use check_all after editing .py/.js files. Keep edits minimal."
         )
 
+        if step > 1: time.sleep(1.5)
         raw, model = call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=8192)
         if not raw:
             print(f"[CODER S{step}] Gemini failed ({model})")
