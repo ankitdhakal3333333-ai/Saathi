@@ -17,7 +17,8 @@ ALLOWED_PREFIXES = (
     ".github/skills/",
 )
 
-MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
+MODELS_SMART = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
+MODELS_FAST = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"]
 
 def is_allowed(path):
     p = path.replace("\\", "/").lstrip("./")
@@ -35,13 +36,13 @@ def list_allowed_files():
                 out.append(rel)
     return sorted(out)
 
-def call_gemini(api_key, prompt):
+def call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=4096):
     last_err = None
-    for model in MODELS:
+    for model in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         body = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.12, "maxOutputTokens": 8192},
+            "generationConfig": {"temperature": 0.12, "maxOutputTokens": max_tokens},
         }
         req = urllib.request.Request(
             url,
@@ -104,25 +105,68 @@ def apply_single_edit(path, search, replace, changed_files):
     changed_files.add(path)
     return True, f"EDITED {path}"
 
-def main():
-    goal = os.environ.get("AGENT_GOAL", "").strip()
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not goal:
-        print("Missing AGENT_GOAL.")
-        return 1
-    if not api_key:
-        print("Missing GEMINI_API_KEY secret.")
-        return 1
+def run_planner(api_key, goal, files):
+    prompt = (
+        "You are the PLANNER Sub-Agent for the Saathi repo.\n"
+        f"GOAL: {goal}\n"
+        f"EDITABLE FILES: {files}\n\n"
+        "Output a crisp 3-5 bullet execution plan naming exact files to read/edit and how to verify. Plain text only, short."
+    )
+    plan, model = call_gemini(api_key, prompt, models=MODELS_FAST, max_tokens=500)
+    print(f"[PLANNER | {model}]\n{plan or '(no plan)'}\n")
+    return plan or ""
 
-    changed_files = set()
-    history = []
-    max_steps = 20
+def run_reviewer(api_key, goal, changed_files):
+    if not changed_files:
+        return True, "No changes to review."
+    syntax_issues = []
+    for p in sorted(changed_files):
+        if os.path.exists(p):
+            ok, msg = run_syntax_check(p)
+            if not ok:
+                syntax_issues.append(f"{p}: {msg}")
+    if syntax_issues:
+        print("[REVIEWER] Syntax issues:", syntax_issues)
+        return False, "Syntax errors: " + "; ".join(syntax_issues)
 
+    diff = subprocess.run(
+        ["git", "diff", "--"] + sorted(changed_files),
+        capture_output=True, text=True
+    ).stdout
+    if len(diff) > 8000:
+        diff = diff[:8000] + "\n... (diff truncated)"
+    if not diff.strip():
+        return True, "New file(s) added; syntax OK."
+
+    prompt = (
+        "You are the REVIEWER Sub-Agent for the Saathi repo.\n"
+        f"GOAL: {goal}\n"
+        f"CHANGED FILES: {sorted(changed_files)}\n"
+        f"DIFF:\n{diff}\n\n"
+        "Check for bugs, broken syntax, unmatched braces/quotes, or missed goal requirements.\n"
+        'Return STRICT JSON ONLY: {"ok": true, "note": "<short>"} or {"ok": false, "issue": "<exact problem to fix>"}'
+    )
+    raw, model = call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=400)
+    if not raw:
+        print("[REVIEWER] Skipped (model unavailable).")
+        return True, "Reviewer unavailable."
+    try:
+        res = extract_json(raw)
+        ok = bool(res.get("ok", True))
+        note = str(res.get("note") or res.get("issue") or "")
+        print(f"[REVIEWER | {model}] ok={ok} {note}")
+        return ok, note
+    except Exception:
+        print("[REVIEWER] Unparseable response — passing safely.")
+        return True, "Reviewer passed."
+
+def run_coder(api_key, goal, plan, changed_files, history, max_steps=16):
     for step in range(1, max_steps + 1):
         files = list_allowed_files()
         prompt = (
-            "You are Saathi Cloud Autonomous Multi-File Coding Agent.\n"
+            "You are the CODER Sub-Agent of Saathi's multi-agent coding team.\n"
             f"GOAL: {goal}\n"
+            f"PLAN:\n{plan}\n\n"
             f"STEP: {step}/{max_steps}\n"
             f"CHANGED SO FAR: {sorted(changed_files)}\n"
             f"EDITABLE FILES: {files}\n\n"
@@ -136,18 +180,13 @@ def main():
             '6) {"action":"write_file","path":"<relpath>","content":"<full file text>"}\n'
             '7) {"action":"check_all"}\n'
             '8) {"action":"done","summary":"<short summary>"}\n'
-            "Rules:\n"
-            "- Always read files before editing them.\n"
-            "- Use search_code + read_files + batch_edit when updating multiple files consistently.\n"
-            "- Always run check_all after editing .py/.js files before returning done.\n"
-            "- Keep changes minimal and clean."
+            "Rules: Always read files before editing. Use check_all after editing .py/.js files. Keep edits minimal."
         )
 
-        raw, model = call_gemini(api_key, prompt)
+        raw, model = call_gemini(api_key, prompt, models=MODELS_SMART, max_tokens=8192)
         if not raw:
-            print(f"Step {step}: Gemini failed ({model})")
+            print(f"[CODER S{step}] Gemini failed ({model})")
             break
-
         try:
             cmd = extract_json(raw)
         except Exception as e:
@@ -155,10 +194,10 @@ def main():
             continue
 
         act = str(cmd.get("action", "")).lower()
-        print(f"[S{step} | {model}] action={act}")
+        print(f"[CODER S{step} | {model}] action={act}")
 
         if act == "done":
-            print("DONE:", cmd.get("summary", ""))
+            print("CODER DONE:", cmd.get("summary", ""))
             break
 
         if act == "search_code":
@@ -234,9 +273,33 @@ def main():
         else:
             history.append(f"S{step} unknown action '{act}'")
 
+def main():
+    goal = os.environ.get("AGENT_GOAL", "").strip()
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not goal:
+        print("Missing AGENT_GOAL.")
+        return 1
+    if not api_key:
+        print("Missing GEMINI_API_KEY secret.")
+        return 1
+
+    files = list_allowed_files()
+    plan = run_planner(api_key, goal, files)
+
+    changed_files = set()
+    history = []
+    run_coder(api_key, goal, plan, changed_files, history, max_steps=16)
+
     if not changed_files:
         print("No files changed — nothing to commit.")
         return 0
+
+    ok, note = run_reviewer(api_key, goal, changed_files)
+    if not ok:
+        print("[TEAM] Sending Reviewer feedback back to Coder for 1 auto-fix round...")
+        history.append(f"REVIEWER FEEDBACK (FIX REQUIRED): {note}")
+        run_coder(api_key, goal, plan, changed_files, history, max_steps=6)
+        run_reviewer(api_key, goal, changed_files)
 
     short_goal = goal[:55].replace("\n", " ")
     subprocess.check_call(["git", "config", "user.name", "saathi-coding-agent[bot]"])

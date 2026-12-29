@@ -115,6 +115,8 @@ public class AgentBrain {
                 prompt.append("- ").append(history.get(i)).append("\n");
             }
         }
+        String specialist = getThinkingSpecialist(goal, step, history, uiMap);
+        prompt.append("SPECIALIST: ").append(specialist).append("\n");
         String skill = getSkillHint(goal);
         if (!skill.isEmpty()) prompt.append("SKILL:\n").append(skill).append("\n");
         String mapText = uiMap == null ? "" : uiMap;
@@ -155,6 +157,32 @@ public class AgentBrain {
             }
         }
         return new Result("", null, "", lastErr);
+    }
+
+    private static String getThinkingSpecialist(String goal, int step, List<String> history, String uiMap) {
+        String g = goal == null ? "" : goal.toLowerCase();
+        String u = uiMap == null ? "" : uiMap.toLowerCase();
+        boolean hasIssue = u.contains("error:") || u.contains("syntaxerror") || u.contains("traceback")
+                || u.contains("exception") || u.contains("command not found");
+        if (!hasIssue && history != null) {
+            for (String h : history) {
+                if (h.contains("STUCK ALERT") || h.contains("AVOID FAILED") || h.contains("App not found")) {
+                    hasIssue = true;
+                    break;
+                }
+            }
+        }
+        if (hasIssue) {
+            return "[DEBUGGER] Last step hit an error or got stuck. Diagnose root cause and switch strategy immediately (TAP_XY, SCROLL_DOWN, BACK, fix code/cmd, or Play Store if app missing).";
+        }
+        if (step == 1) {
+            return "[PLANNER] First move: break the goal into 2-3 clear steps and execute the smartest opening action.";
+        }
+        if (g.contains("code") || g.contains("acode") || g.contains("termux") || g.contains("polydev")
+                || g.contains("html") || g.contains("python") || g.contains("java") || g.contains("game")) {
+            return "[CODER] Write clean runnable code (no backticks). Save/verify before DONE.";
+        }
+        return "[PILOT] Fast, accurate UI-Map action toward the goal. Do not overthink simple taps.";
     }
 
     private static String getSkillHint(String goal) {
