@@ -72,7 +72,7 @@ public class AgentBrain {
 
         String gLow = goal == null ? "" : goal.toLowerCase();
         boolean needsHighIq = (step == 1)
-                || gLow.contains("code") || gLow.contains("acode") || gLow.contains("termux")
+                || gLow.contains("code") || gLow.contains("acode") || gLow.contains("polydev") || gLow.contains("pollydev") || gLow.contains("termux")
                 || gLow.contains("html") || gLow.contains("python") || gLow.contains("java")
                 || gLow.contains("game") || gLow.contains("build") || gLow.contains("play store")
                 || gLow.contains("install") || gLow.contains("fix") || gLow.contains("why");
@@ -157,6 +157,9 @@ public class AgentBrain {
 
     private static String getSkillHint(String goal) {
         String g = goal == null ? "" : goal.toLowerCase();
+        if (g.contains("polydev") || g.contains("pollydev") || g.contains("poly dev")) {
+            return "- PolyDev IDE mode: OPEN|PolyDev (if App not found: OPEN|Play Store -> search PolyDev AI Coding Agent -> Install -> WAIT|5000 until Open -> open). Use its project/file editor with PASTE|<clean runnable code> (no backticks), Alpine Linux terminal (TYPE|<cmd> -> PRESS_ENTER -> WAIT|2500), then open Live Preview or save/verify.";
+        }
         if (g.contains("termux") || g.contains("command") || g.contains("build") || g.contains("apk")
                 || g.contains("git") || g.contains("pip") || g.contains("npm")) {
             return "- Termux mode: OPEN|Termux, focus terminal, TYPE|<command>, PRESS_ENTER, WAIT|2500, verify output before next command.";
