@@ -80,14 +80,14 @@
   };
   document.getElementById('av2-close').onclick = () => { panel.style.display = 'none'; };
 
-  document.getElementById('av2-live-start').onclick = () => {
+  const _ls=document.getElementById('av2-live-start'); if(_ls) _ls.onclick = () => {
     const key = localStorage.getItem('saathi_av2_key') || keyInput.value.trim();
     const tl = (document.getElementById('av2-think') || {}).value || 'LOW';
     if (key) localStorage.setItem('saathi_av2_key', key);
     if (!bridge() || !bridge().startLive) { statusEl.textContent = 'Live API needs updated APK.'; return; }
     statusEl.textContent = '[LIVE] ' + bridge().startLive(key, tl);
   };
-  document.getElementById('av2-live-stop').onclick = () => {
+  const _lx=document.getElementById('av2-live-stop'); if(_lx) _lx.onclick = () => {
     if (bridge() && bridge().stopLive) statusEl.textContent = bridge().stopLive();
   };
   document.getElementById('av2-acc').onclick = () => {
