@@ -55,6 +55,22 @@ def patch_gradle_shizuku(app_dir):
             print("OK patched Shizuku deps in " + gp)
             return
 
+
+def bump_min_sdk(app_dir):
+    root_dir = os.path.dirname(app_dir)
+    for path in [
+        os.path.join(root_dir, "variables.gradle"),
+        os.path.join(app_dir, "build.gradle"),
+        os.path.join(app_dir, "build.gradle.kts"),
+    ]:
+        if not os.path.exists(path):
+            continue
+        txt = open(path, encoding="utf-8").read()
+        new_txt = re.sub(r'(minSdk(?:Version)?\s*[= ]\s*)2[012]\b', r'\g<1>23', txt)
+        if new_txt != txt:
+            open(path, "w", encoding="utf-8").write(new_txt)
+            print("OK bumped minSdk to 23 in " + path)
+
 def patch_manifest(manifest_path):
     txt = open(manifest_path, encoding="utf-8").read()
     perms = [
@@ -316,6 +332,7 @@ def main():
         os.path.join(res_xml, "agent_accessibility_config.xml"))
 
     patch_gradle_okhttp(app_dir)
+    bump_min_sdk(app_dir)
     patch_gradle_shizuku(app_dir)
     patch_manifest(manifest)
     patch_main_activity(java_dir, pkg)
