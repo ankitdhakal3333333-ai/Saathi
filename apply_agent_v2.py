@@ -20,6 +20,22 @@ def detect_package(manifest_path, app_dir):
         return m.group(1)
     return "com.saathi.app"
 
+
+def patch_gradle_okhttp(app_dir):
+    for gname in ["build.gradle", "build.gradle.kts"]:
+        gp = os.path.join(app_dir, gname)
+        if not os.path.exists(gp):
+            continue
+        txt = open(gp, encoding="utf-8").read()
+        if "okhttp3:okhttp" in txt:
+            return
+        dep_line = '    implementation("com.squareup.okhttp3:okhttp:4.12.0")\n' if gname.endswith(".kts") else "    implementation 'com.squareup.okhttp3:okhttp:4.12.0'\n"
+        if "dependencies {" in txt:
+            txt = txt.replace("dependencies {\n", "dependencies {\n" + dep_line, 1)
+            open(gp, "w", encoding="utf-8").write(txt)
+            print("Added OkHttp dependency to", gname)
+            return
+
 def patch_manifest(manifest_path):
     txt = open(manifest_path, encoding="utf-8").read()
     perms = [
@@ -31,6 +47,8 @@ def patch_manifest(manifest_path):
         "android.permission.QUERY_ALL_PACKAGES",
         "android.permission.WAKE_LOCK",
         "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
     ]
     for p in perms:
         if p not in txt:
@@ -59,7 +77,11 @@ def patch_manifest(manifest_path):
                 android:value="User-initiated background AI screen automation agent" />
         </service>
 """
-        txt = txt.replace("</application>", acc_block + "    </application>", 1)
+        txt = txt.replace("</application>", acc_block + """        <service
+            android:name=".LiveScreenService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
+""" + "    </application>", 1)
     open(manifest_path, "w", encoding="utf-8").write(txt)
     print("Patched AndroidManifest.xml")
 
@@ -109,6 +131,53 @@ public class AgentBridge {{
     @JavascriptInterface
     public void setThinkingLevel(String level) {{
         AgentBrain.thinkingLevel = (level == null || level.trim().isEmpty()) ? "LOW" : level.trim().toUpperCase();
+    }}
+
+    public static android.app.Activity currentActivity = null;
+    public static String pendingLiveKey = "";
+    public static String pendingLiveThink = "LOW";
+    public static final int REQ_MEDIA_PROJECTION = 9412;
+
+    @JavascriptInterface
+    public String startLive(String apiKey, String thinkLevel) {{
+        if (currentActivity == null) return "Open app screen first.";
+        if (apiKey == null || apiKey.trim().isEmpty()) return "Enter Gemini API key first.";
+        pendingLiveKey = apiKey.trim();
+        pendingLiveThink = (thinkLevel == null || thinkLevel.trim().isEmpty()) ? "LOW" : thinkLevel.trim().toUpperCase();
+        android.media.projection.MediaProjectionManager mpm =
+                (android.media.projection.MediaProjectionManager) currentActivity.getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        if (mpm == null) return "MediaProjection unavailable.";
+        currentActivity.startActivityForResult(mpm.createScreenCaptureIntent(), REQ_MEDIA_PROJECTION);
+        return "Tap 'Start now' on screen capture popup...";
+    }}
+
+    @JavascriptInterface
+    public String stopLive() {{
+        Intent i = new Intent(ctx, LiveScreenService.class);
+        i.setAction(LiveScreenService.ACTION_STOP);
+        ctx.startService(i);
+        return "Stopping Live...";
+    }}
+
+    @JavascriptInterface
+    public String liveStatus() {{
+        return LiveScreenService.lastStatus;
+    }}
+
+    public static void handleActivityResult(Context c, int reqCode, int resCode, Intent data) {{
+        if (reqCode != REQ_MEDIA_PROJECTION) return;
+        if (resCode != android.app.Activity.RESULT_OK || data == null) {{
+            LiveScreenService.lastStatus = "Screen capture cancelled";
+            return;
+        }}
+        Intent i = new Intent(c, LiveScreenService.class);
+        i.setAction(LiveScreenService.ACTION_START);
+        i.putExtra("apiKey", pendingLiveKey);
+        i.putExtra("thinkLevel", pendingLiveThink);
+        i.putExtra("resultCode", resCode);
+        i.putExtra("data", data);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) c.startForegroundService(i);
+        else c.startService(i);
     }}
 
     @JavascriptInterface
@@ -165,10 +234,17 @@ public class AgentBridge {{
                 if "extends BridgeActivity" in src:
                     hook = """
     @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        AgentBridge.handleActivityResult(this, requestCode, resultCode, data);
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         try {
             if (getBridge() != null && getBridge().getWebView() != null) {
+                AgentBridge.currentActivity = this;
                 getBridge().getWebView().addJavascriptInterface(new AgentBridge(this), "SaathiAgent");
             }
         } catch (Throwable ignored) {}
@@ -203,13 +279,14 @@ def main():
     os.makedirs(java_dir, exist_ok=True)
     os.makedirs(res_xml, exist_ok=True)
 
-    for jf in ["AgentAccessibilityService.java", "AgentMemory.java", "AgentBrain.java", "FloatingHud.java", "AgentService.java"]:
+    for jf in ["AgentAccessibilityService.java", "AgentMemory.java", "AgentBrain.java", "FloatingHud.java", "AgentService.java", "LiveScreenService.java"]:
         src = open(os.path.join("native-android", jf), encoding="utf-8").read().replace("__PKG__", pkg)
         open(os.path.join(java_dir, jf), "w", encoding="utf-8").write(src)
     shutil.copyfile(
         os.path.join("native-android", "agent_accessibility_config.xml"),
         os.path.join(res_xml, "agent_accessibility_config.xml"))
 
+    patch_gradle_okhttp(app_dir)
     patch_manifest(manifest)
     patch_main_activity(java_dir, pkg)
     print("Agent v2 applied successfully!")

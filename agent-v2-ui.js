@@ -36,6 +36,10 @@
       '<button id="av2-stop" style="flex:1;padding:8px;border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:600;font-size:13px;">Stop</button>' +
     '</div>' +
     '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
+      '<button id="av2-live-start" style="flex:1;padding:7px;border:1px solid #ef4444;border-radius:10px;background:rgba(127,29,29,.85);color:#fecaca;font-weight:600;font-size:12px;">🔴 Live Stream</button>' +
+      '<button id="av2-live-stop" style="padding:7px 10px;border:1px solid #334155;border-radius:10px;background:#1e293b;color:#cbd5e1;font-size:12px;">Stop</button>' +
+    '</div>' +
+    '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
       '<button id="av2-acc" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Accessibility</button>' +
       '<button id="av2-ovr" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Overlay HUD</button>' +
     '</div>' +
@@ -77,6 +81,16 @@
   };
   document.getElementById('av2-close').onclick = () => { panel.style.display = 'none'; };
 
+  document.getElementById('av2-live-start').onclick = () => {
+    const key = localStorage.getItem('saathi_av2_key') || keyInput.value.trim();
+    const tl = (document.getElementById('av2-think') || {}).value || 'LOW';
+    if (key) localStorage.setItem('saathi_av2_key', key);
+    if (!bridge() || !bridge().startLive) { statusEl.textContent = 'Live API needs updated APK.'; return; }
+    statusEl.textContent = bridge().startLive(key, tl);
+  };
+  document.getElementById('av2-live-stop').onclick = () => {
+    if (bridge() && bridge().stopLive) statusEl.textContent = bridge().stopLive();
+  };
   document.getElementById('av2-acc').onclick = () => {
     if (bridge()) bridge().openAccessibility();
     else statusEl.textContent = 'Native APK bridge not available (browser mode).';

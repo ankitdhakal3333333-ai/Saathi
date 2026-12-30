@@ -1,0 +1,527 @@
+package __PKG__;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.AudioTrack;
+import android.media.Image;
+import android.media.ImageReader;
+import android.media.MediaRecorder;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.util.Base64;
+import android.util.DisplayMetrics;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+
+public class LiveScreenService extends Service {
+    public static final String ACTION_START = "__PKG__.LIVE_START";
+    public static final String ACTION_STOP = "__PKG__.LIVE_STOP";
+    private static final String CHANNEL_ID = "saathi_live_v1";
+    private static final int NOTIF_ID = 2027;
+
+    public static volatile boolean running = false;
+    public static volatile String lastStatus = "Live idle";
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private FloatingHud hud;
+    private OkHttpClient httpClient;
+    private WebSocket ws;
+
+    private MediaProjection mediaProjection;
+    private VirtualDisplay virtualDisplay;
+    private ImageReader imageReader;
+    private long lastFrameSentMs = 0L;
+
+    private AudioRecord audioRecord;
+    private AudioTrack audioTrack;
+    private Thread micThread;
+    private volatile boolean stopFlag = false;
+    private String thinkLevel = "LOW";
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        ensureChannel();
+        hud = new FloatingHud(this, new FloatingHud.Listener() {
+            @Override public void onCommand(String text) { sendTextTurn(text); }
+            @Override public void onMic() { updateStatus("🔴 Live mic already ON"); }
+            @Override public void onStopTask() { stopLive("Live stopped"); }
+            @Override public void onPowerOff() { stopLive("Live stopped"); }
+        });
+        httpClient = new OkHttpClient.Builder()
+                .readTimeout(0, TimeUnit.MILLISECONDS)
+                .pingInterval(20, TimeUnit.SECONDS)
+                .build();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String act = intent != null ? intent.getAction() : "";
+        if (ACTION_STOP.equals(act)) {
+            stopLive("Live stopped");
+            return START_NOT_STICKY;
+        }
+
+        String apiKey = intent != null ? intent.getStringExtra("apiKey") : "";
+        int resultCode = intent != null ? intent.getIntExtra("resultCode", 0) : 0;
+        Intent projData = intent != null ? intent.getParcelableExtra("data") : null;
+        String tl = intent != null ? intent.getStringExtra("thinkLevel") : "LOW";
+        thinkLevel = normalizeLevel(tl);
+
+        startLiveFg("Connecting Live (" + thinkLevel + ")...");
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            stopLive("Missing Gemini API key");
+            return START_NOT_STICKY;
+        }
+        if (projData == null) {
+            stopLive("Screen permission denied");
+            return START_NOT_STICKY;
+        }
+
+        stopFlag = false;
+        running = true;
+        hud.show("🔴 Connecting...");
+        updateStatus("🔴 Connecting (" + thinkLevel + ")...");
+
+        initAudioOut();
+        startWebSocket(apiKey.trim());
+        startScreenCapture(resultCode, projData);
+        startMicLoop();
+        return START_NOT_STICKY;
+    }
+
+    private String normalizeLevel(String raw) {
+        String s = raw == null ? "LOW" : raw.trim().toUpperCase();
+        if (s.equals("MINIMAL") || s.equals("LOW") || s.equals("MEDIUM") || s.equals("HIGH")) {
+            return s;
+        }
+        return "LOW";
+    }
+
+    private void startWebSocket(String apiKey) {
+        String url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + apiKey;
+        Request req = new Request.Builder().url(url).build();
+        ws = httpClient.newWebSocket(req, new WebSocketListener() {
+            @Override
+            public void onOpen(WebSocket webSocket, Response response) {
+                try {
+                    webSocket.send(buildSetupJson().toString());
+                    updateStatus("🔴 Live ON (" + thinkLevel + ")");
+                } catch (Throwable e) {
+                    stopLive("Setup err: " + e.getMessage());
+                }
+            }
+
+            @Override
+            public void onMessage(WebSocket webSocket, String text) {
+                handleServerMessage(text);
+            }
+
+            @Override
+            public void onFailure(WebSocket webSocket, Throwable t, Response response) {
+                if (!stopFlag) {
+                    String msg = t != null ? t.getMessage() : "WS failure";
+                    stopLive("Live err: " + msg);
+                }
+            }
+
+            @Override
+            public void onClosed(WebSocket webSocket, int code, String reason) {
+                if (!stopFlag) {
+                    stopLive("Live closed (" + code + ")");
+                }
+            }
+        });
+    }
+
+    private JSONObject buildSetupJson() throws Exception {
+        boolean nonBlocking = !thinkLevel.equals("MINIMAL");
+        JSONObject genCfg = new JSONObject()
+                .put("responseModalities", new JSONArray().put("AUDIO"))
+                .put("thinkingConfig", new JSONObject().put("thinkingLevel", thinkLevel));
+
+        JSONObject sys = new JSONObject().put("parts", new JSONArray().put(new JSONObject().put(
+                "text",
+                "You are Saathi, a fast, friendly live Android companion watching the user's live phone screen in real time. " +
+                "Speak briefly in friendly Nepanglish (understand Nepali & English). " +
+                "You have live phone-control tools. Call get_ui_map if you need exact button coordinates before calling tap_xy or click_text. " +
+                "Keep spoken replies short and natural."
+        )));
+
+        JSONArray decls = new JSONArray();
+        decls.put(fn("get_ui_map", "Read current screen UI elements with exact @(x,y) coordinates and labels.", new JSONObject(), new JSONArray(), nonBlocking));
+        decls.put(fn("tap_xy", "Tap exact screen coordinates (x, y).", new JSONObject()
+                .put("x", new JSONObject().put("type", "INTEGER"))
+                .put("y", new JSONObject().put("type", "INTEGER")),
+                new JSONArray().put("x").put("y"), nonBlocking));
+        decls.put(fn("click_text", "Click a visible button or text label.", new JSONObject()
+                .put("text", new JSONObject().put("type", "STRING")),
+                new JSONArray().put("text"), nonBlocking));
+        decls.put(fn("type_text", "Replace text in the focused input field.", new JSONObject()
+                .put("text", new JSONObject().put("type", "STRING")),
+                new JSONArray().put("text"), nonBlocking));
+        decls.put(fn("append_text", "Append text to the focused input field.", new JSONObject()
+                .put("text", new JSONObject().put("type", "STRING")),
+                new JSONArray().put("text"), nonBlocking));
+        decls.put(fn("paste_text", "Paste text into the focused input field via clipboard.", new JSONObject()
+                .put("text", new JSONObject().put("type", "STRING")),
+                new JSONArray().put("text"), nonBlocking));
+        decls.put(fn("press_enter", "Press Enter / IME action key in the focused input.", new JSONObject(), new JSONArray(), nonBlocking));
+        decls.put(fn("scroll", "Scroll the screen up or down.", new JSONObject()
+                .put("direction", new JSONObject().put("type", "STRING").put("description", "down or up")),
+                new JSONArray().put("direction"), nonBlocking));
+        decls.put(fn("open_app", "Open an installed Android app by name.", new JSONObject()
+                .put("name", new JSONObject().put("type", "STRING")),
+                new JSONArray().put("name"), nonBlocking));
+        decls.put(fn("back", "Press Android Back button.", new JSONObject(), new JSONArray(), nonBlocking));
+        decls.put(fn("home", "Go to Android Home screen.", new JSONObject(), new JSONArray(), nonBlocking));
+
+        JSONObject setup = new JSONObject()
+                .put("model", "models/gemini-live-1")
+                .put("generationConfig", genCfg)
+                .put("systemInstruction", sys)
+                .put("tools", new JSONArray().put(new JSONObject().put("functionDeclarations", decls)));
+        return new JSONObject().put("setup", setup);
+    }
+
+    private JSONObject fn(String name, String desc, JSONObject props, JSONArray req, boolean nonBlocking) throws Exception {
+        JSONObject o = new JSONObject()
+                .put("name", name)
+                .put("description", desc);
+        if (props.length() > 0) {
+            o.put("parameters", new JSONObject()
+                    .put("type", "OBJECT")
+                    .put("properties", props)
+                    .put("required", req));
+        }
+        if (nonBlocking) {
+            o.put("behavior", "NON_BLOCKING");
+        }
+        return o;
+    }
+
+    private void handleServerMessage(String raw) {
+        try {
+            JSONObject msg = new JSONObject(raw);
+            JSONObject sc = msg.optJSONObject("serverContent");
+            if (sc != null) {
+                if (sc.optBoolean("interrupted", false) && audioTrack != null) {
+                    try {
+                        audioTrack.pause();
+                        audioTrack.flush();
+                        audioTrack.play();
+                    } catch (Throwable ignored) {}
+                }
+                JSONObject turn = sc.optJSONObject("modelTurn");
+                if (turn != null) {
+                    JSONArray parts = turn.optJSONArray("parts");
+                    if (parts != null) {
+                        for (int i = 0; i < parts.length(); i++) {
+                            JSONObject p = parts.optJSONObject(i);
+                            if (p == null) continue;
+                            JSONObject inline = p.optJSONObject("inlineData");
+                            if (inline != null) {
+                                String mime = inline.optString("mimeType", "");
+                                if (mime.startsWith("audio/pcm")) {
+                                    String b64 = inline.optString("data", "");
+                                    if (!b64.isEmpty()) playPcm(Base64.decode(b64, Base64.DEFAULT));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            JSONObject tc = msg.optJSONObject("toolCall");
+            if (tc != null) {
+                JSONArray calls = tc.optJSONArray("functionCalls");
+                if (calls != null) {
+                    JSONArray responses = new JSONArray();
+                    for (int i = 0; i < calls.length(); i++) {
+                        JSONObject call = calls.optJSONObject(i);
+                        if (call == null) continue;
+                        String id = call.optString("id", "");
+                        String name = call.optString("name", "");
+                        JSONObject args = call.optJSONObject("args");
+                        if (args == null) args = new JSONObject();
+                        String result = executeTool(name, args);
+                        updateStatus("🔴 " + name + ": " + (result.length() > 26 ? result.substring(0, 26) : result));
+                        responses.put(new JSONObject()
+                                .put("id", id)
+                                .put("name", name)
+                                .put("response", new JSONObject().put("result", result)));
+                    }
+                    if (ws != null) {
+                        ws.send(new JSONObject().put("toolResponse",
+                                new JSONObject().put("functionResponses", responses)).toString());
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private String executeTool(String name, JSONObject args) {
+        AgentAccessibilityService acc = AgentAccessibilityService.instance;
+        if (acc == null) return "Accessibility service is not enabled.";
+        switch (name) {
+            case "get_ui_map":
+                return acc.getUiMap(65);
+            case "tap_xy":
+                return acc.tapXY(args.optInt("x", -1), args.optInt("y", -1)) ? "Tapped" : "Tap failed";
+            case "click_text":
+                return acc.clickByText(args.optString("text", "")) ? "Clicked" : "Not found";
+            case "type_text":
+                return acc.typeIntoFocused(args.optString("text", "")) ? "Typed" : "No focused input";
+            case "append_text":
+                return acc.appendTextIntoFocused(args.optString("text", "")) ? "Appended" : "No focused input";
+            case "paste_text":
+                return acc.pasteIntoFocused(this, args.optString("text", "")) ? "Pasted" : "Paste failed";
+            case "press_enter":
+                return acc.pressEnter() ? "Enter pressed" : "Enter failed";
+            case "scroll":
+                return acc.scroll(!"up".equalsIgnoreCase(args.optString("direction", "down"))) ? "Scrolled" : "Scroll failed";
+            case "open_app":
+                return acc.openAppByName(this, args.optString("name", ""));
+            case "back":
+                return acc.goBack() ? "Back" : "Back failed";
+            case "home":
+                return acc.goHome() ? "Home" : "Home failed";
+            default:
+                return "Unknown tool: " + name;
+        }
+    }
+
+    private void sendTextTurn(String text) {
+        if (ws == null || text == null || text.trim().isEmpty()) return;
+        try {
+            JSONObject msg = new JSONObject().put("clientContent", new JSONObject()
+                    .put("turns", new JSONArray().put(new JSONObject()
+                            .put("role", "user")
+                            .put("parts", new JSONArray().put(new JSONObject().put("text", text.trim())))))
+                    .put("turnComplete", true));
+            ws.send(msg.toString());
+            updateStatus("🔴 Sent: " + text.trim());
+        } catch (Throwable ignored) {}
+    }
+
+    private void startScreenCapture(int resultCode, Intent data) {
+        try {
+            MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+            if (mpm == null) return;
+            mediaProjection = mpm.getMediaProjection(resultCode, data);
+            if (mediaProjection == null) return;
+            mediaProjection.registerCallback(new MediaProjection.Callback() {
+                @Override
+                public void onStop() {
+                    if (!stopFlag) stopLive("Screen share stopped");
+                }
+            }, main);
+
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            int capW = dm.widthPixels;
+            int capH = dm.heightPixels;
+            int maxEdge = 1024;
+            if (Math.max(capW, capH) > maxEdge) {
+                float scale = (float) maxEdge / Math.max(capW, capH);
+                capW = Math.max(1, Math.round(capW * scale));
+                capH = Math.max(1, Math.round(capH * scale));
+            }
+
+            imageReader = ImageReader.newInstance(capW, capH, PixelFormat.RGBA_8888, 2);
+            final int fW = capW, fH = capH;
+            imageReader.setOnImageAvailableListener(reader -> {
+                Image img = null;
+                try {
+                    img = reader.acquireLatestImage();
+                    if (img == null || stopFlag || ws == null) return;
+                    long now = System.currentTimeMillis();
+                    if (now - lastFrameSentMs < 1000L) return; // Gemini Live API max 1 FPS
+                    lastFrameSentMs = now;
+
+                    Image.Plane plane = img.getPlanes()[0];
+                    ByteBuffer buf = plane.getBuffer();
+                    int pixelStride = plane.getPixelStride();
+                    int rowStride = plane.getRowStride();
+                    int rowPadding = rowStride - pixelStride * fW;
+                    Bitmap raw = Bitmap.createBitmap(fW + rowPadding / pixelStride, fH, Bitmap.Config.ARGB_8888);
+                    raw.copyPixelsFromBuffer(buf);
+                    Bitmap cropped = rowPadding > 0 ? Bitmap.createBitmap(raw, 0, 0, fW, fH) : raw;
+                    if (cropped != raw) raw.recycle();
+
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    cropped.compress(Bitmap.CompressFormat.JPEG, 58, baos);
+                    cropped.recycle();
+                    String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+
+                    JSONObject frame = new JSONObject().put("realtimeInput",
+                            new JSONObject().put("video", new JSONObject()
+                                    .put("data", b64)
+                                    .put("mimeType", "image/jpeg")));
+                    ws.send(frame.toString());
+                } catch (Throwable ignored) {
+                } finally {
+                    if (img != null) img.close();
+                }
+            }, main);
+
+            virtualDisplay = mediaProjection.createVirtualDisplay(
+                    "SaathiLive", fW, fH, dm.densityDpi,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                    imageReader.getSurface(), null, main);
+        } catch (Throwable e) {
+            stopLive("Capture err: " + e.getMessage());
+        }
+    }
+
+    private void initAudioOut() {
+        try {
+            int rate = 24000;
+            int minBuf = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            audioTrack = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build())
+                    .setAudioFormat(new AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(rate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build())
+                    .setBufferSizeInBytes(Math.max(minBuf * 2, 8192))
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build();
+            audioTrack.play();
+        } catch (Throwable ignored) {}
+    }
+
+    private void playPcm(byte[] pcm) {
+        if (audioTrack == null || pcm == null || pcm.length == 0) return;
+        try { audioTrack.write(pcm, 0, pcm.length); } catch (Throwable ignored) {}
+    }
+
+    private void startMicLoop() {
+        micThread = new Thread(() -> {
+            try {
+                int rate = 16000;
+                int minBuf = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                int bufSize = Math.max(minBuf, 3200);
+                audioRecord = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                        rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize);
+                if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) return;
+                audioRecord.startRecording();
+                byte[] buf = new byte[3200];
+                while (!stopFlag && audioRecord != null) {
+                    int n = audioRecord.read(buf, 0, buf.length);
+                    if (n > 0 && ws != null) {
+                        byte[] chunk = new byte[n];
+                        System.arraycopy(buf, 0, chunk, 0, n);
+                        String b64 = Base64.encodeToString(chunk, Base64.NO_WRAP);
+                        JSONObject audioMsg = new JSONObject().put("realtimeInput",
+                                new JSONObject().put("audio", new JSONObject()
+                                        .put("data", b64)
+                                        .put("mimeType", "audio/pcm;rate=16000")));
+                        ws.send(audioMsg.toString());
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }, "SaathiLiveMic");
+        micThread.start();
+    }
+
+    private void stopLive(String msg) {
+        stopFlag = true;
+        running = false;
+        lastStatus = msg;
+        try { if (ws != null) { ws.close(1000, "done"); ws = null; } } catch (Throwable ignored) {}
+        try { if (virtualDisplay != null) { virtualDisplay.release(); virtualDisplay = null; } } catch (Throwable ignored) {}
+        try { if (imageReader != null) { imageReader.close(); imageReader = null; } } catch (Throwable ignored) {}
+        try { if (mediaProjection != null) { mediaProjection.stop(); mediaProjection = null; } } catch (Throwable ignored) {}
+        try { if (audioRecord != null) { audioRecord.stop(); audioRecord.release(); audioRecord = null; } } catch (Throwable ignored) {}
+        try { if (audioTrack != null) { audioTrack.stop(); audioTrack.release(); audioTrack = null; } } catch (Throwable ignored) {}
+        if (hud != null) hud.hide();
+        try { stopForeground(STOP_FOREGROUND_REMOVE); } catch (Throwable ignored) {}
+        stopSelf();
+    }
+
+    private void updateStatus(String msg) {
+        lastStatus = msg;
+        if (hud != null) hud.update(msg);
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(NOTIF_ID, buildNotif(msg));
+        } catch (Throwable ignored) {}
+    }
+
+    private void ensureChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                    CHANNEL_ID, "Saathi Live Screen", NotificationManager.IMPORTANCE_LOW);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.createNotificationChannel(ch);
+        }
+    }
+
+    private Notification buildNotif(String text) {
+        Intent stopI = new Intent(this, LiveScreenService.class).setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(
+                this, 3, stopI, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CHANNEL_ID)
+                : new Notification.Builder(this);
+        return b.setContentTitle("Saathi Live Screen (1 FPS)")
+                .setContentText(text)
+                .setSmallIcon(android.R.drawable.ic_menu_view)
+                .setOngoing(true)
+                .addAction(android.R.drawable.ic_media_pause, "Stop Live", stopPi)
+                .build();
+    }
+
+    private void startLiveFg(String text) {
+        Notification n = buildNotif(text);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIF_ID, n,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                            | ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        } else {
+            startForeground(NOTIF_ID, n);
+        }
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override
+    public void onDestroy() {
+        stopLive("Live stopped");
+        super.onDestroy();
+    }
+}
