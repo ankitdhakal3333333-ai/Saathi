@@ -163,10 +163,9 @@ public class LiveScreenService extends Service {
     }
 
     private JSONObject buildSetupJson() throws Exception {
-        boolean nonBlocking = !thinkLevel.equals("MINIMAL");
+        boolean nonBlocking = false;
         JSONObject genCfg = new JSONObject()
-                .put("responseModalities", new JSONArray().put("AUDIO"))
-                .put("thinkingConfig", new JSONObject().put("thinkingLevel", thinkLevel));
+                .put("responseModalities", new JSONArray().put("AUDIO"));
 
         JSONObject sys = new JSONObject().put("parts", new JSONArray().put(new JSONObject().put(
                 "text",
