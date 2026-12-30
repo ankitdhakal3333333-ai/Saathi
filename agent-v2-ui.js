@@ -30,15 +30,13 @@
     '<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;color:#cbd5e1;">' +
       '<input id="av2-vision" type="checkbox" /> Screenshot Vision (Android 11+)' +
     '</label>' +
+    '<label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-bottom:6px;color:#fca5a5;">' +'<input id="av2-live-toggle" type="checkbox" /> 🔴 Live Screen Mode (1 FPS + Voice)' +'</label>' +
     '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11px;color:#cbd5e1;"><span>Thinking:</span><select id="av2-think" style="flex:1;padding:5px 6px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:11px;"><option value="MINIMAL">MINIMAL (Fastest)</option><option value="LOW" selected>LOW (Balanced)</option><option value="MEDIUM">MEDIUM (Smarter)</option><option value="HIGH">HIGH (Deepest)</option></select></div>' +
     '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
       '<button id="av2-start" style="flex:1;padding:8px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:600;font-size:13px;">Start</button>' +
       '<button id="av2-stop" style="flex:1;padding:8px;border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:600;font-size:13px;">Stop</button>' +
     '</div>' +
-    '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
-      '<button id="av2-live-start" style="flex:1;padding:7px;border:1px solid #ef4444;border-radius:10px;background:rgba(127,29,29,.85);color:#fecaca;font-weight:600;font-size:12px;">🔴 Live Stream</button>' +
-      '<button id="av2-live-stop" style="padding:7px 10px;border:1px solid #334155;border-radius:10px;background:#1e293b;color:#cbd5e1;font-size:12px;">Stop</button>' +
-    '</div>' +
+    
     '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
       '<button id="av2-acc" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Accessibility</button>' +
       '<button id="av2-ovr" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Overlay HUD</button>' +
@@ -130,4 +128,52 @@
       try { statusEl.textContent = bridge().status(); if (bridge().getHistory) { const h = document.getElementById('av2-hist'); h.textContent = bridge().getHistory(); h.scrollTop = h.scrollHeight; } } catch (e) {}
     }
   }, 1500);
+
+  // saathi_unified_v2_wired: unify Start/Stop with Live Screen toggle
+  (function () {
+    const liveChk = document.getElementById('av2-live-toggle');
+    if (liveChk) {
+      liveChk.checked = localStorage.getItem('saathi_av2_live') === '1';
+      liveChk.addEventListener('change', () => {
+        localStorage.setItem('saathi_av2_live', liveChk.checked ? '1' : '0');
+        const sb = document.getElementById('av2-start');
+        if (sb) sb.textContent = liveChk.checked ? '🔴 Start Live' : 'Start';
+      });
+      const sb0 = document.getElementById('av2-start');
+      if (sb0) sb0.textContent = liveChk.checked ? '🔴 Start Live' : 'Start';
+    }
+    const startBtn = document.getElementById('av2-start');
+    const stopBtn = document.getElementById('av2-stop');
+    const origStart = startBtn ? startBtn.onclick : null;
+    if (startBtn) {
+      startBtn.onclick = () => {
+        const useLive = liveChk && liveChk.checked;
+        const keyEl = document.getElementById('av2-key');
+        const thinkEl = document.getElementById('av2-think');
+        const stEl = document.getElementById('av2-status');
+        const key = keyEl ? keyEl.value.trim() : '';
+        const tl = thinkEl ? thinkEl.value : 'MINIMAL';
+        if (useLive) {
+          if (!bridge() || !bridge().startLive) {
+            if (stEl) stEl.textContent = 'Live API needs updated APK.';
+            return;
+          }
+          try { if (bridge().stop) bridge().stop(); } catch (e) {}
+          if (stEl) stEl.textContent = '[LIVE] ' + bridge().startLive(key, tl);
+        } else {
+          try { if (bridge() && bridge().stopLive) bridge().stopLive(); } catch (e) {}
+          if (origStart) origStart();
+        }
+      };
+    }
+    if (stopBtn) {
+      stopBtn.onclick = () => {
+        const stEl = document.getElementById('av2-status');
+        let msg = '';
+        try { if (bridge() && bridge().stopLive) msg = bridge().stopLive(); } catch (e) {}
+        try { if (bridge() && bridge().stop) msg = bridge().stop() || msg; } catch (e) {}
+        if (stEl) stEl.textContent = msg || 'Stopped';
+      };
+    }
+  })();
 })();
