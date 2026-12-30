@@ -276,6 +276,13 @@ public class AgentService extends Service {
             String out = ShizukuBridge.exec(shCmd);
             return (out != null && !out.isEmpty()) ? out.replace("\n", " ") : "Shell OK";
         }
+        if (cmd.startsWith("SHELL|")) {
+            String shCmd = cmd.substring(6).trim();
+            if (!ShizukuBridge.isReady()) return "Shizuku not active";
+            if (ShizukuBridge.isDangerousCmd(shCmd)) return "Blocked dangerous cmd";
+            String out = ShizukuBridge.exec(shCmd);
+            return (out != null && !out.isEmpty()) ? out.replace("\n", " ") : "Shell OK";
+        }
         if (cmd.startsWith("OPEN|")) return acc.openAppByName(this, cmd.substring(5).trim());
         if (cmd.startsWith("TAP_XY|")) {
             try {
@@ -319,7 +326,7 @@ public class AgentService extends Service {
         }
         if (cmd.startsWith("TYPE|")) {
             String txt = cmd.substring(5).replace("\\n", "\n").replace("\\t", "\t");
-            return acc.typeIntoFocused(txt) ? "Typed" : "No focused input";
+            return (acc.typeIntoFocused(txt) || ShizukuBridge.typeText(txt)) ? "Typed" : "No focused input";
         }
         if (cmd.startsWith("PASTE|")) {
             String txt = cmd.substring(6).replace("\\n", "\n").replace("\\t", "\t");

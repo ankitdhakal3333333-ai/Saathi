@@ -13,9 +13,15 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 public class ShizukuBridge {
     private static final int REQ_CODE = 1001;
+
+    private static final String[] BLOCKED = new String[]{
+            "rm -rf", "pm uninstall", "pm clear", "pm disable",
+            "reboot", "mkfs", "dd if=", "factory"
+    };
 
     public static boolean isRunning() {
         try {
@@ -32,6 +38,15 @@ public class ShizukuBridge {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    public static boolean isDangerousCmd(String cmd) {
+        if (cmd == null) return true;
+        String low = cmd.toLowerCase(Locale.ROOT);
+        for (String b : BLOCKED) {
+            if (low.contains(b)) return true;
+        }
+        return false;
     }
 
     public static String statusText() {
@@ -69,6 +84,7 @@ public class ShizukuBridge {
 
     public static String exec(String cmd) {
         if (!isReady() || cmd == null || cmd.trim().isEmpty()) return null;
+        if (isDangerousCmd(cmd)) return "ERR: Blocked dangerous command";
         Process p = null;
         try {
             p = startShellProcess(cmd);
@@ -92,7 +108,7 @@ public class ShizukuBridge {
     }
 
     public static boolean tap(int x, int y) {
-        if (!isReady()) return false;
+        if (!isReady() || x < 0 || y < 0) return false;
         String r = exec("input tap " + x + " " + y);
         return r != null && !r.startsWith("ERR:");
     }
@@ -110,6 +126,18 @@ public class ShizukuBridge {
     public static boolean keyevent(int code) {
         if (!isReady()) return false;
         String r = exec("input keyevent " + code);
+        return r != null && !r.startsWith("ERR:");
+    }
+
+    public static boolean typeText(String text) {
+        if (!isReady() || text == null || text.isEmpty()) return false;
+        String escaped = text
+                .replace("\n", " ")
+                .replace("\t", " ")
+                .replace("\\", "\\\\")
+                .replace("'", "'\\''")
+                .replace(" ", "%s");
+        String r = exec("input text '" + escaped + "'");
         return r != null && !r.startsWith("ERR:");
     }
 
