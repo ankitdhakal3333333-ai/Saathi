@@ -107,6 +107,11 @@ public class AgentBridge {{
     }}
 
     @JavascriptInterface
+    public void setThinkingLevel(String level) {{
+        AgentBrain.thinkingLevel = (level == null || level.trim().isEmpty()) ? "LOW" : level.trim().toUpperCase();
+    }}
+
+    @JavascriptInterface
     public String status() {{
         return AgentService.lastStatus;
     }}

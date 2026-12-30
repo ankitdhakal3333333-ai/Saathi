@@ -30,6 +30,7 @@
     '<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;color:#cbd5e1;">' +
       '<input id="av2-vision" type="checkbox" /> Screenshot Vision (Android 11+)' +
     '</label>' +
+    '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11px;color:#cbd5e1;"><span>Thinking:</span><select id="av2-think" style="flex:1;padding:5px 6px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:11px;"><option value="MINIMAL">MINIMAL (Fastest)</option><option value="LOW" selected>LOW (Balanced)</option><option value="MEDIUM">MEDIUM (Smarter)</option><option value="HIGH">HIGH (Deepest)</option></select></div>' +
     '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
       '<button id="av2-start" style="flex:1;padding:8px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:600;font-size:13px;">Start</button>' +
       '<button id="av2-stop" style="flex:1;padding:8px;border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:600;font-size:13px;">Stop</button>' +
@@ -84,7 +85,18 @@
     if (bridge()) bridge().openOverlay();
     else statusEl.textContent = 'Native APK bridge not available (browser mode).';
   };
+  const thinkSel = document.getElementById('av2-think');
+  const savedThink = localStorage.getItem('saathi_av2_think') || 'LOW';
+  if (thinkSel) {
+    thinkSel.value = savedThink;
+    thinkSel.addEventListener('change', () => {
+      localStorage.setItem('saathi_av2_think', thinkSel.value);
+      if (bridge() && bridge().setThinkingLevel) bridge().setThinkingLevel(thinkSel.value);
+    });
+  }
+
   document.getElementById('av2-start').onclick = () => {
+    if (bridge() && bridge().setThinkingLevel && thinkSel) bridge().setThinkingLevel(thinkSel.value);
     const goal = document.getElementById('av2-goal').value.trim();
     const key = keyInput.value.trim();
     const vision = document.getElementById('av2-vision').checked;

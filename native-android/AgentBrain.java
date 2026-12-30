@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class AgentBrain {
+    public static volatile String thinkingLevel = "LOW";
     private static final String[] FALLBACK_MODELS = new String[]{
             "gemini-3.8-flash",
             "gemini-3.5-flash-lite",
@@ -269,6 +270,21 @@ public class AgentBrain {
         return content;
     }
 
+    private static JSONObject buildGenConfig(int maxOutTokens) throws Exception {
+        String tl = thinkingLevel == null ? "LOW" : thinkingLevel.trim().toUpperCase();
+        if (!tl.equals("MINIMAL") && !tl.equals("LOW") && !tl.equals("MEDIUM") && !tl.equals("HIGH")) {
+            tl = "LOW";
+        }
+        int effOut = maxOutTokens;
+        if (tl.equals("HIGH") && effOut < 4096) effOut = 4096;
+        else if (tl.equals("MEDIUM") && effOut < 2048) effOut = 2048;
+        JSONObject cfg = new JSONObject()
+                .put("temperature", 0.2)
+                .put("maxOutputTokens", effOut);
+        cfg.put("thinkingConfig", new JSONObject().put("thinkingLevel", tl));
+        return cfg;
+    }
+
     private static String callGemini(String apiKey, String model, String userText, String screenshotB64, int maxOutTokens) throws Exception {
         String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/"
                 + model + ":generateContent?key=" + apiKey;
@@ -291,9 +307,7 @@ public class AgentBrain {
                         .put("parts", new JSONArray().put(new JSONObject().put("text", SYSTEM_PROMPT))))
                 .put("contents", new JSONArray()
                         .put(new JSONObject().put("role", "user").put("parts", parts)))
-                .put("generationConfig", new JSONObject()
-                        .put("temperature", 0.2)
-                        .put("maxOutputTokens", maxOutTokens));
+                .put("generationConfig", buildGenConfig(maxOutTokens));
 
         byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
         try (OutputStream os = conn.getOutputStream()) { os.write(payload); }
