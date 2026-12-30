@@ -40,6 +40,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
+import okio.ByteString;
 
 public class LiveScreenService extends Service {
     public static final String ACTION_START = "__PKG__.LIVE_START";
@@ -134,7 +135,7 @@ public class LiveScreenService extends Service {
             public void onOpen(WebSocket webSocket, Response response) {
                 try {
                     webSocket.send(buildSetupJson().toString());
-                    updateStatus("🔴 Live ON (" + thinkLevel + ")");
+                    updateStatus("🟡 Live connecting...");
                 } catch (Throwable e) {
                     stopLive("Setup err: " + e.getMessage());
                 }
@@ -143,6 +144,11 @@ public class LiveScreenService extends Service {
             @Override
             public void onMessage(WebSocket webSocket, String text) {
                 handleServerMessage(text);
+            }
+
+            @Override
+            public void onMessage(WebSocket webSocket, ByteString bytes) {
+                handleServerMessage(bytes.utf8());
             }
 
             @Override
@@ -231,6 +237,15 @@ public class LiveScreenService extends Service {
     private void handleServerMessage(String raw) {
         try {
             JSONObject msg = new JSONObject(raw);
+            if (msg.has("setupComplete")) {
+                updateStatus("🔴 Live READY (" + thinkLevel + ")");
+                return;
+            }
+            if (msg.has("error")) {
+                JSONObject er = msg.optJSONObject("error");
+                stopLive("Live API err: " + (er != null ? er.optString("message", "error") : "error"));
+                return;
+            }
             JSONObject sc = msg.optJSONObject("serverContent");
             if (sc != null) {
                 if (sc.optBoolean("interrupted", false) && audioTrack != null) {
