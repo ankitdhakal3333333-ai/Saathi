@@ -49,6 +49,8 @@ public class LiveScreenService extends Service {
     private static final int NOTIF_ID = 2027;
 
     public static volatile boolean running = false;
+    private volatile boolean setupDone = false;
+    private Thread shizukuCapThread;
     public static volatile String lastStatus = "Live idle";
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -102,8 +104,9 @@ public class LiveScreenService extends Service {
             stopLive("Missing Gemini API key");
             return START_NOT_STICKY;
         }
-        if (projData == null) {
-            stopLive("Screen permission denied");
+        boolean useShizuku = ShizukuBridge.isReady();
+        if (!useShizuku && projData == null) {
+            stopLive("Shizuku off & Screen permission denied");
             return START_NOT_STICKY;
         }
 
@@ -113,8 +116,13 @@ public class LiveScreenService extends Service {
         updateStatus("🔴 Connecting (" + thinkLevel + ")...");
 
         initAudioOut();
+        setupDone = false;
         startWebSocket(apiKey.trim());
-        startScreenCapture(resultCode, projData);
+        if (useShizuku) {
+            startShizukuScreenLoop();
+        } else {
+            startScreenCapture(resultCode, projData);
+        }
         startMicLoop();
         return START_NOT_STICKY;
     }
@@ -238,7 +246,15 @@ public class LiveScreenService extends Service {
         try {
             JSONObject msg = new JSONObject(raw);
             if (msg.has("setupComplete")) {
-                updateStatus("🔴 Live READY (" + thinkLevel + ")");
+                setupDone = true;
+                updateStatus("🔴 Live READY (" + thinkLevel + (ShizukuBridge.isReady() ? " ⚡" : "") + ")");
+                try {
+                    if (ws != null) {
+                        JSONObject hi = new JSONObject().put("realtimeInput",
+                                new JSONObject().put("text", "Live screen started. Say hi briefly in Nepanglish."));
+                        ws.send(hi.toString());
+                    }
+                } catch (Throwable ignored) {}
                 return;
             }
             if (msg.has("error")) {
@@ -428,6 +444,7 @@ public class LiveScreenService extends Service {
                     cropped.recycle();
                     String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
 
+                    if (!setupDone) return;
                     JSONObject frame = new JSONObject().put("realtimeInput",
                             new JSONObject().put("video", new JSONObject()
                                     .put("data", b64)
@@ -491,6 +508,7 @@ public class LiveScreenService extends Service {
                         byte[] chunk = new byte[n];
                         System.arraycopy(buf, 0, chunk, 0, n);
                         String b64 = Base64.encodeToString(chunk, Base64.NO_WRAP);
+                        if (!setupDone) continue;
                         JSONObject audioMsg = new JSONObject().put("realtimeInput",
                                 new JSONObject().put("audio", new JSONObject()
                                         .put("data", b64)
@@ -501,6 +519,31 @@ public class LiveScreenService extends Service {
             } catch (Throwable ignored) {}
         }, "SaathiLiveMic");
         micThread.start();
+    }
+
+    private void startShizukuScreenLoop() {
+        shizukuCapThread = new Thread(() -> {
+            while (!stopFlag) {
+                try {
+                    if (setupDone && ws != null && ShizukuBridge.isReady()) {
+                        String b64 = ShizukuBridge.screenshotBase64();
+                        if (b64 != null && !b64.isEmpty() && ws != null && !stopFlag) {
+                            JSONObject frame = new JSONObject().put("realtimeInput",
+                                    new JSONObject().put("video", new JSONObject()
+                                            .put("mimeType", "image/jpeg")
+                                            .put("data", b64)));
+                            ws.send(frame.toString());
+                        }
+                    }
+                    Thread.sleep(1050);
+                } catch (InterruptedException ie) {
+                    break;
+                } catch (Throwable ignored) {
+                    try { Thread.sleep(1200); } catch (InterruptedException ie) { break; }
+                }
+            }
+        });
+        shizukuCapThread.start();
     }
 
     private void stopLive(String msg) {

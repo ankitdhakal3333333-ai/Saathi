@@ -179,6 +179,16 @@ public class AgentBridge {{
         if (apiKey == null || apiKey.trim().isEmpty()) return "Enter Gemini API key first.";
         pendingLiveKey = apiKey.trim();
         pendingLiveThink = (thinkLevel == null || thinkLevel.trim().isEmpty()) ? "LOW" : thinkLevel.trim().toUpperCase();
+        if (ShizukuBridge.isReady()) {{
+            Intent i = new Intent(ctx, LiveScreenService.class);
+            i.setAction(LiveScreenService.ACTION_START);
+            i.putExtra("apiKey", pendingLiveKey);
+            i.putExtra("thinkLevel", pendingLiveThink);
+            i.putExtra("resultCode", 0);
+            if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
+            else ctx.startService(i);
+            return "Starting Live with ⚡ Shizuku (no popup)...";
+        }}
         android.media.projection.MediaProjectionManager mpm =
                 (android.media.projection.MediaProjectionManager) currentActivity.getSystemService(Context.MEDIA_PROJECTION_SERVICE);
         if (mpm == null) return "MediaProjection unavailable.";
