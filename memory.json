@@ -2,6 +2,21 @@
   {
     "date": "2026-12-30",
     "category": "auto-learn",
+    "text": "Refine your Gemini AI agent by systematically testing new system prompts and evaluating the quality of output."
+  },
+  {
+    "date": "2026-12-30",
+    "category": "auto-learn",
+    "text": "Schedule repetitive terminal tasks by writing shell scripts in Termux and executing them via cron."
+  },
+  {
+    "date": "2026-12-30",
+    "category": "auto-learn",
+    "text": "Build one small UI component in Jetpack Compose daily to master Android layout patterns."
+  },
+  {
+    "date": "2026-12-30",
+    "category": "auto-learn",
     "text": "Leverage Gemini API's system instructions to define specific roles and constraint sets for your autonomous AI agents."
   },
   {
