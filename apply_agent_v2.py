@@ -36,6 +36,25 @@ def patch_gradle_okhttp(app_dir):
             print("Added OkHttp dependency to", gname)
             return
 
+
+def patch_gradle_shizuku(app_dir):
+    for name in ["build.gradle", "build.gradle.kts"]:
+        gp = os.path.join(app_dir, name)
+        if not os.path.exists(gp):
+            continue
+        txt = open(gp, encoding="utf-8").read()
+        if "dev.rikka.shizuku:api" in txt:
+            return
+        if name.endswith(".kts"):
+            deps = '    implementation("dev.rikka.shizuku:api:13.1.5")\n    implementation("dev.rikka.shizuku:provider:13.1.5")\n'
+        else:
+            deps = '    implementation "dev.rikka.shizuku:api:13.1.5"\n    implementation "dev.rikka.shizuku:provider:13.1.5"\n'
+        if "dependencies {" in txt:
+            txt = txt.replace("dependencies {", "dependencies {\n" + deps, 1)
+            open(gp, "w", encoding="utf-8").write(txt)
+            print("OK patched Shizuku deps in " + gp)
+            return
+
 def patch_manifest(manifest_path):
     txt = open(manifest_path, encoding="utf-8").read()
     perms = [
@@ -181,6 +200,16 @@ public class AgentBridge {{
     }}
 
     @JavascriptInterface
+    public String requestShizuku() {{
+        return ShizukuBridge.requestPermission();
+    }}
+
+    @JavascriptInterface
+    public String shizukuStatus() {{
+        return ShizukuBridge.statusText();
+    }}
+
+    @JavascriptInterface
     public String status() {{
         return AgentService.lastStatus;
     }}
@@ -279,7 +308,7 @@ def main():
     os.makedirs(java_dir, exist_ok=True)
     os.makedirs(res_xml, exist_ok=True)
 
-    for jf in ["AgentAccessibilityService.java", "AgentMemory.java", "AgentBrain.java", "FloatingHud.java", "AgentService.java", "LiveScreenService.java"]:
+    for jf in ["AgentAccessibilityService.java", "AgentMemory.java", "AgentBrain.java", "FloatingHud.java", "AgentService.java", "ShizukuBridge.java", "LiveScreenService.java"]:
         src = open(os.path.join("native-android", jf), encoding="utf-8").read().replace("__PKG__", pkg)
         open(os.path.join(java_dir, jf), "w", encoding="utf-8").write(src)
     shutil.copyfile(
@@ -287,6 +316,7 @@ def main():
         os.path.join(res_xml, "agent_accessibility_config.xml"))
 
     patch_gradle_okhttp(app_dir)
+    patch_gradle_shizuku(app_dir)
     patch_manifest(manifest)
     patch_main_activity(java_dir, pkg)
     print("Agent v2 applied successfully!")

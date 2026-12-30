@@ -39,7 +39,8 @@
     
     '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
       '<button id="av2-acc" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Accessibility</button>' +
-      '<button id="av2-ovr" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Overlay HUD</button>' +
+      '<button id="av2-ovr" style="flex:1;padding:6px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11px;">Overlay</button>' +
+      '<button id="av2-shizuku" style="flex:1;padding:6px;border:1px solid #0284c7;border-radius:8px;background:#0c4a6e;color:#e0f2fe;font-size:11px;">⚡ Shizuku</button>' +
     '</div>' +
     '<div id="av2-status" style="font-size:11px;color:#93c5fd;min-height:16px;word-break:break-word;margin-bottom:6px;">Idle</div>' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;"><span style="font-size:10px;color:#94a3b8;">Saved History</span><button id="av2-hclear" style="background:none;border:none;color:#64748b;font-size:10px;cursor:pointer;">Clear</button></div>' +
@@ -92,6 +93,11 @@
   document.getElementById('av2-acc').onclick = () => {
     if (bridge()) bridge().openAccessibility();
     else statusEl.textContent = 'Native APK bridge not available (browser mode).';
+  };
+  document.getElementById('av2-shizuku').onclick = () => {
+    if (bridge() && bridge().requestShizuku) {
+      statusEl.textContent = bridge().requestShizuku();
+    } else statusEl.textContent = 'Update APK for Shizuku.';
   };
   document.getElementById('av2-ovr').onclick = () => {
     if (bridge()) bridge().openOverlay();

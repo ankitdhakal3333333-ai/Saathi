@@ -207,7 +207,8 @@ public class AgentService extends Service {
                 lastUiHash = uiHash;
 
                 boolean autoVision = savedVision || sameScreenCount >= 2;
-                String shot = autoVision ? acc.takeScreenshotBase64() : null;
+                String shot = autoVision ? (ShizukuBridge.isReady() ? ShizukuBridge.screenshotBase64() : null) : null;
+                if (autoVision && shot == null) shot = acc.takeScreenshotBase64();
                 String mem = AgentMemory.getRecentContext(this, 4);
                 List<String> ctxHist = new ArrayList<>(milestones);
                 ctxHist.addAll(history);
@@ -268,12 +269,19 @@ public class AgentService extends Service {
     }
 
     private String execute(AgentAccessibilityService acc, String cmd) {
+        if (cmd.startsWith("SHELL|")) {
+            String shCmd = cmd.substring(6).trim();
+            if (!ShizukuBridge.isReady()) return "Shizuku not active";
+            if (shCmd.contains("rm -rf /")) return "Blocked dangerous cmd";
+            String out = ShizukuBridge.exec(shCmd);
+            return (out != null && !out.isEmpty()) ? out.replace("\n", " ") : "Shell OK";
+        }
         if (cmd.startsWith("OPEN|")) return acc.openAppByName(this, cmd.substring(5).trim());
         if (cmd.startsWith("TAP_XY|")) {
             try {
                 String[] xy = cmd.substring(7).trim().split(",");
                 int x = Integer.parseInt(xy[0].trim()), y = Integer.parseInt(xy[1].trim());
-                return acc.tapXY(x, y) ? "Tapped (" + x + "," + y + ")" : "Tap failed";
+                return (ShizukuBridge.tap(x, y) || acc.tapXY(x, y)) ? "Tapped (" + x + "," + y + ")" : "Tap failed";
             } catch (Throwable e) { return "Bad TAP_XY"; }
         }
         if (cmd.startsWith("LONG_PRESS|")) {
@@ -281,7 +289,7 @@ public class AgentService extends Service {
                 String[] p = cmd.substring(11).trim().split(",");
                 int x = Integer.parseInt(p[0].trim()), y = Integer.parseInt(p[1].trim());
                 long ms = p.length >= 3 ? Long.parseLong(p[2].trim()) : 650L;
-                return acc.longPressXY(x, y, ms) ? "Long-pressed" : "Long-press failed";
+                return (ShizukuBridge.longPress(x, y, ms) || acc.longPressXY(x, y, ms)) ? "Long-pressed" : "Long-press failed";
             } catch (Throwable e) { return "Bad LONG_PRESS"; }
         }
         if (cmd.startsWith("DOUBLE_TAP|")) {
@@ -299,8 +307,8 @@ public class AgentService extends Service {
                         p.length >= 5 ? Long.parseLong(p[4].trim()) : 320L) ? "Swiped" : "Swipe failed";
             } catch (Throwable e) { return "Bad SWIPE"; }
         }
-        if (cmd.equals("PRESS_ENTER")) return acc.pressEnter() ? "Enter" : "Enter failed";
-        if (cmd.equals("KEY_BACKSPACE")) return acc.backspaceFocused() ? "Backspace" : "No input";
+        if (cmd.equals("PRESS_ENTER")) return (ShizukuBridge.keyevent(66) || acc.pressEnter()) ? "Enter" : "Enter failed";
+        if (cmd.equals("KEY_BACKSPACE")) return (ShizukuBridge.keyevent(67) || acc.backspaceFocused()) ? "Backspace" : "No input";
         if (cmd.equals("CLEAR_FIELD")) return acc.clearFocused() ? "Cleared" : "No input";
         if (cmd.startsWith("CLICK|")) return acc.clickByText(cmd.substring(6).trim()) ? "Clicked" : "Not found";
         if (cmd.startsWith("APPEND|")) {
@@ -328,8 +336,8 @@ public class AgentService extends Service {
         }
         if (cmd.equals("SCROLL_DOWN")) return acc.scroll(true) ? "Scrolled down" : "Scroll failed";
         if (cmd.equals("SCROLL_UP")) return acc.scroll(false) ? "Scrolled up" : "Scroll failed";
-        if (cmd.equals("BACK")) return acc.goBack() ? "Back" : "Back failed";
-        if (cmd.equals("HOME")) return acc.goHome() ? "Home" : "Home failed";
+        if (cmd.equals("BACK")) return (ShizukuBridge.keyevent(4) || acc.goBack()) ? "Back" : "Back failed";
+        if (cmd.equals("HOME")) return (ShizukuBridge.keyevent(3) || acc.goHome()) ? "Home" : "Home failed";
         return "Ignored: " + cmd;
     }
 

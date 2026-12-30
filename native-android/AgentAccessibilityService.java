@@ -386,6 +386,7 @@ public class AgentAccessibilityService extends AccessibilityService {
             }
         }
         if (bestPkg == null) return "App not found: " + name;
+        if (ShizukuBridge.openPackage(bestPkg)) return "Opened " + bestLabel + " (ADB)";
         Intent launch = pm.getLaunchIntentForPackage(bestPkg);
         if (launch == null) return "Cannot launch: " + bestLabel;
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
