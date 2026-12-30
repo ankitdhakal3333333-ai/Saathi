@@ -66,7 +66,7 @@ def bump_min_sdk(app_dir):
         if not os.path.exists(path):
             continue
         txt = open(path, encoding="utf-8").read()
-        new_txt = re.sub(r'(minSdk(?:Version)?\s*[= ]\s*)2[012]\b', r'\g<1>23', txt)
+        new_txt = re.sub(r'(minSdk(?:Version)?\s*[= ]\s*)2[0123]\b', r'\g<1>24', txt)
         if new_txt != txt:
             open(path, "w", encoding="utf-8").write(new_txt)
             print("OK bumped minSdk to 23 in " + path)
