@@ -280,15 +280,20 @@ public class LiveScreenService extends Service {
                                 .put("response", new JSONObject().put("result", result)));
                     }
                     if (ws != null) {
-                        ws.send(new JSONObject().put("toolResponse",
+                        boolean trOk = ws.send(new JSONObject().put("toolResponse",
                                 new JSONObject().put("functionResponses", responses)).toString());
+                        if (!trOk) updateStatus("🔴 Tool resp send failed");
                     }
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable e) {
+            updateStatus("🔴 Err: " + e.getClass().getSimpleName());
+        }
     }
 
     private String executeTool(String name, JSONObject args) {
+        updateStatus("🔴 Tool: " + name);
+        AgentMemory.add(this, "saathi", "[LIVE tool] " + name);
         AgentAccessibilityService acc = AgentAccessibilityService.instance;
         if (acc == null) return "Accessibility service is not enabled.";
         switch (name) {
@@ -320,16 +325,37 @@ public class LiveScreenService extends Service {
     }
 
     private void sendTextTurn(String text) {
-        if (ws == null || text == null || text.trim().isEmpty()) return;
-        try {
-            JSONObject msg = new JSONObject().put("clientContent", new JSONObject()
-                    .put("turns", new JSONArray().put(new JSONObject()
-                            .put("role", "user")
-                            .put("parts", new JSONArray().put(new JSONObject().put("text", text.trim())))))
-                    .put("turnComplete", true));
-            ws.send(msg.toString());
-            updateStatus("🔴 Sent: " + text.trim());
-        } catch (Throwable ignored) {}
+        if (text == null || text.trim().isEmpty()) return;
+        String clean = text.trim();
+        AgentMemory.add(this, "user", "[LIVE] " + clean);
+        boolean sent = false;
+        if (ws != null) {
+            try {
+                JSONObject msg = new JSONObject().put("clientContent", new JSONObject()
+                        .put("turns", new JSONArray().put(new JSONObject()
+                                .put("role", "user")
+                                .put("parts", new JSONArray().put(new JSONObject().put("text", clean)))))
+                        .put("turnComplete", true));
+                sent = ws.send(msg.toString());
+            } catch (Throwable e) {
+                updateStatus("🔴 Err: " + e.getClass().getSimpleName());
+            }
+        }
+        if (sent) {
+            updateStatus("🔴 Sent: " + clean);
+        } else {
+            updateStatus("↻ Switching to Phone Agent...");
+            try {
+                Intent i = new Intent(this, AgentService.class);
+                i.setAction(AgentService.ACTION_START);
+                i.putExtra("goal", clean);
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(i);
+                } else {
+                    startService(i);
+                }
+            } catch (Throwable ignored) {}
+        }
     }
 
     private void startScreenCapture(int resultCode, Intent data) {
