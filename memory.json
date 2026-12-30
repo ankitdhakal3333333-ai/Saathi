@@ -2,6 +2,16 @@
   {
     "date": "2026-12-30",
     "category": "auto-learn",
+    "text": "Write a small Python function each day to process data or interact with the Gemini API."
+  },
+  {
+    "date": "2026-12-30",
+    "category": "auto-learn",
+    "text": "Build a basic UI component in Android Studio daily to master Jetpack Compose layouts."
+  },
+  {
+    "date": "2026-12-30",
+    "category": "auto-learn",
     "text": "Create a small Python script that uses the Gemini API to summarize a text file or categorize your notes."
   },
   {
