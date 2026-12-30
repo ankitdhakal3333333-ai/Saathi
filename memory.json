@@ -2,6 +2,21 @@
   {
     "date": "2026-12-30",
     "category": "auto-learn",
+    "text": "Create a small Python script that uses the Gemini API to summarize a text file or categorize your notes."
+  },
+  {
+    "date": "2026-12-30",
+    "category": "auto-learn",
+    "text": "Write a bash script in Termux each day to automate a repetitive file management task."
+  },
+  {
+    "date": "2026-12-30",
+    "category": "auto-learn",
+    "text": "Build a simple Jetpack Compose screen daily to master UI layout structures."
+  },
+  {
+    "date": "2026-12-30",
+    "category": "auto-learn",
     "text": "Refine your Gemini AI agent by systematically testing new system prompts and evaluating the quality of output."
   },
   {
