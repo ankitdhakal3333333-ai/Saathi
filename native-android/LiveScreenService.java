@@ -154,7 +154,7 @@ public class LiveScreenService extends Service {
             @Override
             public void onFailure(WebSocket webSocket, Throwable t, Response response) {
                 if (!stopFlag) {
-                    String msg = t != null ? t.getMessage() : "WS failure";
+                    String msg = (response != null ? "HTTP " + response.code() + " " : "") + (t != null ? t.getMessage() : "WS failure");
                     stopLive("Live err: " + msg);
                 }
             }
@@ -162,7 +162,7 @@ public class LiveScreenService extends Service {
             @Override
             public void onClosed(WebSocket webSocket, int code, String reason) {
                 if (!stopFlag) {
-                    stopLive("Live closed (" + code + ")");
+                    stopLive("Live closed (" + code + "): " + (reason == null || reason.isEmpty() ? "no reason" : reason));
                 }
             }
         });
