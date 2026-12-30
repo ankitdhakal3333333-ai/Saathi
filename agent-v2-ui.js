@@ -86,7 +86,7 @@
     const tl = (document.getElementById('av2-think') || {}).value || 'LOW';
     if (key) localStorage.setItem('saathi_av2_key', key);
     if (!bridge() || !bridge().startLive) { statusEl.textContent = 'Live API needs updated APK.'; return; }
-    statusEl.textContent = bridge().startLive(key, tl);
+    statusEl.textContent = '[LIVE] ' + bridge().startLive(key, tl);
   };
   document.getElementById('av2-live-stop').onclick = () => {
     if (bridge() && bridge().stopLive) statusEl.textContent = bridge().stopLive();

@@ -150,6 +150,7 @@ public class AgentService extends Service {
     }
 
     private void launchTask(String goal) {
+        try { stopService(new Intent(this, LiveScreenService.class)); } catch (Throwable ignored) {}
         stopTaskFlag = true;
         if (worker != null && worker.isAlive()) {
             try { worker.join(400); } catch (InterruptedException ignored) {}

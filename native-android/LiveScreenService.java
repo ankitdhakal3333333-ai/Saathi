@@ -172,7 +172,8 @@ public class LiveScreenService extends Service {
                 "You are Saathi, a fast, friendly live Android companion watching the user's live phone screen in real time. " +
                 "Speak briefly in friendly Nepanglish (understand Nepali & English). " +
                 "You have live phone-control tools. Call get_ui_map if you need exact button coordinates before calling tap_xy or click_text. " +
-                "Keep spoken replies short and natural."
+                "Keep spoken replies short and natural." +
+                (AgentMemory.getRecentContext(this, 6).isEmpty() ? "" : "\nRECENT MEMORY:\n" + AgentMemory.getRecentContext(this, 6))
         )));
 
         JSONArray decls = new JSONArray();
@@ -333,6 +334,12 @@ public class LiveScreenService extends Service {
 
     private void startScreenCapture(int resultCode, Intent data) {
         try {
+            Intent pauseNormal = new Intent(this, AgentService.class).setAction(AgentService.ACTION_STOP);
+            startService(pauseNormal);
+        } catch (Throwable ignored) {}
+        AgentService.lastStatus = "[LIVE] Connecting...";
+        AgentMemory.add(this, "system", "Live Screen Mode started");
+        try {
             MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
             if (mpm == null) return;
             mediaProjection = mpm.getMediaProjection(resultCode, data);
@@ -471,6 +478,7 @@ public class LiveScreenService extends Service {
     }
 
     private void updateStatus(String msg) {
+        AgentService.lastStatus = "[LIVE] " + msg;
         lastStatus = msg;
         if (hud != null) hud.update(msg);
         try {
