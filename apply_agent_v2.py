@@ -86,9 +86,11 @@ def patch_gradle_shizuku(app_dir):
         if "dev.rikka.shizuku:api" in txt:
             return
         if name.endswith(".kts"):
-            deps = '    implementation("dev.rikka.shizuku:api:13.1.5")\n    implementation("dev.rikka.shizuku:provider:13.1.5")\n'
+            deps = '    implementation("dev.rikka.shizuku:api:13.1.5")\n    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation("com.google.mlkit:text-recognition:16.0.1")\n'
         else:
-            deps = '    implementation "dev.rikka.shizuku:api:13.1.5"\n    implementation "dev.rikka.shizuku:provider:13.1.5"\n'
+            deps = '    implementation "dev.rikka.shizuku:api:13.1.5"\n    implementation "dev.rikka.shizuku:provider:13.1.5"
+    implementation "com.google.mlkit:text-recognition:16.0.1"\n'
         if "dependencies {" in txt:
             txt = txt.replace("dependencies {", "dependencies {\n" + deps, 1)
             open(gp, "w", encoding="utf-8").write(txt)
