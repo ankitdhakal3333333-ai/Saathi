@@ -2,6 +2,21 @@
   {
     "date": "2026-12-31",
     "category": "auto-learn",
+    "text": "Implement Gemini's function calling to allow your AI agents to interact with external APIs dynamically."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
+    "text": "Use Termux's cron daemon to schedule your Python scripts for consistent background automation."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
+    "text": "Master Android ViewBinding to safely access UI elements without repetitive boilerplate code."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
     "text": "Construct Gemini AI agents by defining system instructions that explicitly constrain their output format for your specific scripting needs."
   },
   {
