@@ -260,7 +260,6 @@ public class AgentBridge {{
     }}
 
     @JavascriptInterface
-    @JavascriptInterface
     public String setGameVision(boolean on) {{
         GameVisionEngine.setEnabled(on);
         return on ? "🎮 Game Vision ON (10 modules)" : "Game Vision OFF";
@@ -388,6 +387,16 @@ def main():
 
     patch_gradle_okhttp(app_dir)
     bump_min_sdk(app_dir)
+
+    # auto_copy_all_native_java
+    for fn in os.listdir("native-android"):
+        if fn.endswith(".java"):
+            src_j = os.path.join("native-android", fn)
+            dst_j = os.path.join(java_dir, fn)
+            if not os.path.isfile(dst_j):
+                open(dst_j, "w").write(open(src_j).read().replace("__PKG__", pkg))
+                print("Copied " + fn)
+
     patch_gradle_shizuku(app_dir)
     patch_ndk_cv(app_dir, pkg)
     patch_manifest(manifest)
