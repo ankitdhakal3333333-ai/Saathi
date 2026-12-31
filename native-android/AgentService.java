@@ -183,7 +183,7 @@ public class AgentService extends Service {
                     return;
                 }
 
-                String uiMap = acc.getUiMap(75);
+                String uiMap = VisionEngine.bestUiMap(75);
                 int uiHash = uiMap != null ? uiMap.hashCode() : 0;
                 if (step > 1 && uiHash == lastUiHash) {
                     sameScreenCount++;
@@ -341,10 +341,10 @@ public class AgentService extends Service {
             try { Thread.sleep(ms); } catch (InterruptedException ignored) {}
             return "Waited " + ms + "ms";
         }
-        if (cmd.equals("SCROLL_DOWN")) return acc.scroll(true) ? "Scrolled down" : "Scroll failed";
-        if (cmd.equals("SCROLL_UP")) return acc.scroll(false) ? "Scrolled up" : "Scroll failed";
-        if (cmd.equals("BACK")) return (ShizukuBridge.keyevent(4) || acc.goBack()) ? "Back" : "Back failed";
-        if (cmd.equals("HOME")) return (ShizukuBridge.keyevent(3) || acc.goHome()) ? "Home" : "Home failed";
+        if (cmd.equals("SCROLL_DOWN")) return ActionEngine.scroll("down") ? "Scrolled down" : "Scroll failed";
+        if (cmd.equals("SCROLL_UP")) return ActionEngine.scroll("up") ? "Scrolled up" : "Scroll failed";
+        if (cmd.equals("BACK")) return ActionEngine.back() ? "Back" : "Back failed";
+        if (cmd.equals("HOME")) return ActionEngine.home() ? "Home" : "Home failed";
         return "Ignored: " + cmd;
     }
 

@@ -329,27 +329,27 @@ public class LiveScreenService extends Service {
         if (acc == null) return "Accessibility service is not enabled.";
         switch (name) {
             case "get_ui_map":
-                return acc.getUiMap(65);
+                return VisionEngine.bestUiMap(65);
             case "tap_xy":
                 return acc.tapXY(args.optInt("x", -1), args.optInt("y", -1)) ? "Tapped" : "Tap failed";
             case "click_text":
                 return acc.clickByText(args.optString("text", "")) ? "Clicked" : "Not found";
             case "type_text":
-                return acc.typeIntoFocused(args.optString("text", "")) ? "Typed" : "No focused input";
+                return ActionEngine.typeText(args.optString("text", "")) ? "Typed" : "No focused input";
             case "append_text":
                 return acc.appendTextIntoFocused(args.optString("text", "")) ? "Appended" : "No focused input";
             case "paste_text":
                 return acc.pasteIntoFocused(this, args.optString("text", "")) ? "Pasted" : "Paste failed";
             case "press_enter":
-                return acc.pressEnter() ? "Enter pressed" : "Enter failed";
+                return ActionEngine.pressEnter() ? "Enter pressed" : "Enter failed";
             case "scroll":
-                return acc.scroll(!"up".equalsIgnoreCase(args.optString("direction", "down"))) ? "Scrolled" : "Scroll failed";
+                return ActionEngine.scroll(args.optString("direction", "down")) ? "Scrolled" : "Scroll failed";
             case "open_app":
-                return acc.openAppByName(this, args.optString("name", ""));
+                return ActionEngine.openAppByName(this, args.optString("name", "")) ? "Opened app" : "App not found";
             case "back":
-                return acc.goBack() ? "Back" : "Back failed";
+                return ActionEngine.back() ? "Back" : "Back failed";
             case "home":
-                return acc.goHome() ? "Home" : "Home failed";
+                return ActionEngine.home() ? "Home" : "Home failed";
             default:
                 return "Unknown tool: " + name;
         }
@@ -526,6 +526,14 @@ public class LiveScreenService extends Service {
             while (!stopFlag) {
                 try {
                     if (setupDone && ws != null && ShizukuBridge.isReady()) {
+                        if (GameVisionEngine.isEnabled()) {
+                            android.graphics.Bitmap _gb = ShizukuCore.screenshotBitmap();
+                            if (_gb != null) {
+                                String _cue = GameVisionEngine.summarizeScene(_gb);
+                                try { _gb.recycle(); } catch (Throwable ignored) {}
+                                if (_cue != null && !_cue.isEmpty()) updateStatus("🎮 " + (_cue.length() > 48 ? _cue.substring(0, 48) : _cue));
+                            }
+                        }
                         String b64 = ShizukuBridge.screenshotBase64();
                         if (b64 != null && !b64.isEmpty() && ws != null && !stopFlag) {
                             JSONObject frame = new JSONObject().put("realtimeInput",
