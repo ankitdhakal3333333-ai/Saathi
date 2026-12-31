@@ -2,6 +2,21 @@
   {
     "date": "2026-12-31",
     "category": "auto-learn",
+    "text": "Write a small Python script each day that uses the Gemini API to process or summarize local text files."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
+    "text": "Automate repetitive terminal tasks by writing shell scripts inside Termux and scheduling them with crontab."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
+    "text": "Focus on building one UI component daily in Android Studio to master Layouts and Jetpack Compose."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
     "text": "Practice Python automation by writing short scripts daily to handle repetitive tasks like renaming files or fetching API data via Gemini agents."
   },
   {
