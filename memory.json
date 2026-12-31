@@ -1,5 +1,20 @@
 [
   {
+    "date": "2026-12-31",
+    "category": "auto-learn",
+    "text": "Practice Python automation by writing short scripts daily to handle repetitive tasks like renaming files or fetching API data via Gemini agents."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
+    "text": "Use Termux's cron or background scripts to automate recurring file backups or notification triggers on your phone."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
+    "text": "Master Android's ViewBinding and Lifecycle components by building one small feature like a button click listener every day."
+  },
+  {
     "date": "2026-12-30",
     "category": "auto-learn",
     "text": "Write a small Python function each day to process data or interact with the Gemini API."
