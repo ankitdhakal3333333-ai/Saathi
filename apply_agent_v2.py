@@ -37,6 +37,46 @@ def patch_gradle_okhttp(app_dir):
             return
 
 
+
+def patch_ndk_cv(app_dir, pkg):
+    src_cpp = os.path.join("native-android", "cpp")
+    if not os.path.isdir(src_cpp):
+        return
+    dst_cpp = os.path.join(app_dir, "src", "main", "cpp")
+    os.makedirs(dst_cpp, exist_ok=True)
+    jni_pkg = pkg.replace("_", "_1").replace(".", "_")
+    for fn in os.listdir(src_cpp):
+        fp = os.path.join(src_cpp, fn)
+        if os.path.isfile(fp):
+            data = open(fp).read().replace("__JNI_PKG__", jni_pkg)
+            open(os.path.join(dst_cpp, fn), "w").write(data)
+    for gname in ("build.gradle", "build.gradle.kts"):
+        gp = os.path.join(app_dir, gname)
+        if not os.path.isfile(gp):
+            continue
+        txt = open(gp).read()
+        if "saathi_cv" in txt or "CMakeLists.txt" in txt:
+            continue
+        if gname.endswith(".kts"):
+            block = '    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+'
+        else:
+            block = '    externalNativeBuild {
+        cmake {
+            path file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+'
+        if "android {" in txt:
+            txt = txt.replace("android {", "android {
+" + block, 1)
+            open(gp, "w").write(txt)
+            print("OK patched CMake NDK in " + gp)
+
 def patch_gradle_shizuku(app_dir):
     for name in ["build.gradle", "build.gradle.kts"]:
         gp = os.path.join(app_dir, name)
@@ -344,6 +384,7 @@ def main():
     patch_gradle_okhttp(app_dir)
     bump_min_sdk(app_dir)
     patch_gradle_shizuku(app_dir)
+    patch_ndk_cv(app_dir, pkg)
     patch_manifest(manifest)
     patch_main_activity(java_dir, pkg)
     print("Agent v2 applied successfully!")
