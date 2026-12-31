@@ -2,6 +2,21 @@
   {
     "date": "2026-12-31",
     "category": "auto-learn",
+    "text": "Construct Gemini AI agents by defining system instructions that explicitly constrain their output format for your specific scripting needs."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
+    "text": "Leverage Termux's cronie package to schedule your Python scripts for automated background tasks."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
+    "text": "Use Android Studio's Layout Inspector to debug and visualize your UI hierarchy in real-time."
+  },
+  {
+    "date": "2026-12-31",
+    "category": "auto-learn",
     "text": "Write a small Python script each day that uses the Gemini API to process or summarize local text files."
   },
   {
