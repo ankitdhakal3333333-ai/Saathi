@@ -58,22 +58,11 @@ def patch_ndk_cv(app_dir, pkg):
         if "saathi_cv" in txt or "CMakeLists.txt" in txt:
             continue
         if gname.endswith(".kts"):
-            block = '    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-        }
-    }
-'
+            block = '    externalNativeBuild {\n        cmake {\n            path = file("src/main/cpp/CMakeLists.txt")\n        }\n    }\n'
         else:
-            block = '    externalNativeBuild {
-        cmake {
-            path file("src/main/cpp/CMakeLists.txt")
-        }
-    }
-'
+            block = '    externalNativeBuild {\n        cmake {\n            path file("src/main/cpp/CMakeLists.txt")\n        }\n    }\n'
         if "android {" in txt:
-            txt = txt.replace("android {", "android {
-" + block, 1)
+            txt = txt.replace("android {", "android {\n" + block, 1)
             open(gp, "w").write(txt)
             print("OK patched CMake NDK in " + gp)
 
@@ -86,11 +75,9 @@ def patch_gradle_shizuku(app_dir):
         if "dev.rikka.shizuku:api" in txt:
             return
         if name.endswith(".kts"):
-            deps = '    implementation("dev.rikka.shizuku:api:13.1.5")\n    implementation("dev.rikka.shizuku:provider:13.1.5")
-    implementation("com.google.mlkit:text-recognition:16.0.1")\n'
+            deps = '    implementation("dev.rikka.shizuku:api:13.1.5")\n    implementation("dev.rikka.shizuku:provider:13.1.5")\n    implementation("com.google.mlkit:text-recognition:16.0.1")\n'
         else:
-            deps = '    implementation "dev.rikka.shizuku:api:13.1.5"\n    implementation "dev.rikka.shizuku:provider:13.1.5"
-    implementation "com.google.mlkit:text-recognition:16.0.1"\n'
+            deps = '    implementation "dev.rikka.shizuku:api:13.1.5"\n    implementation "dev.rikka.shizuku:provider:13.1.5"\n    implementation "com.google.mlkit:text-recognition:16.0.1"\n'
         if "dependencies {" in txt:
             txt = txt.replace("dependencies {", "dependencies {\n" + deps, 1)
             open(gp, "w", encoding="utf-8").write(txt)
