@@ -99,7 +99,7 @@ public class ActionEngine {
             return true;
         }
         AgentAccessibilityService acc = AgentAccessibilityService.instance;
-        return acc != null && acc.setTextFocused(text);
+        return acc != null && acc.typeIntoFocused(text);
     }
 
     public static boolean openPackage(Context ctx, String pkg) {
@@ -142,7 +142,7 @@ public class ActionEngine {
             if (m != null && !m.isEmpty()) return m;
         }
         AgentAccessibilityService acc = AgentAccessibilityService.instance;
-        return acc != null ? acc.buildUiMap(maxItems) : "";
+        return acc != null ? acc.getUiMap(maxItems) : "";
     }
 
     public static Bitmap captureBitmap() {
