@@ -31,6 +31,7 @@
       '<input id="av2-vision" type="checkbox" /> Screenshot Vision (Android 11+)' +
     '</label>' +
     '<label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-bottom:6px;color:#fca5a5;">' +'<input id="av2-live-toggle" type="checkbox" /> 🔴 Live Screen Mode (1 FPS + Voice)' +'</label>' +
+    '<label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-bottom:6px;color:#86efac;">' +'<input id="av2-gv-toggle" type="checkbox" /> 🎮 Game Vision Mode (ON/OFF)' +'</label>' +
     '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11px;color:#cbd5e1;"><span>Thinking:</span><select id="av2-think" style="flex:1;padding:5px 6px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:11px;"><option value="MINIMAL">MINIMAL (Fastest)</option><option value="LOW" selected>LOW (Balanced)</option><option value="MEDIUM">MEDIUM (Smarter)</option><option value="HIGH">HIGH (Deepest)</option></select></div>' +
     '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
       '<button id="av2-start" style="flex:1;padding:8px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:600;font-size:13px;">Start</button>' +
@@ -181,5 +182,24 @@
         if (stEl) stEl.textContent = msg || 'Stopped';
       };
     }
+  })();
+
+  // saathi_game_vision_toggle
+  (function () {
+    const gvChk = document.getElementById('av2-gv-toggle');
+    if (!gvChk) return;
+    gvChk.checked = localStorage.getItem('saathi_av2_gv') === '1';
+    const applyGv = () => {
+      localStorage.setItem('saathi_av2_gv', gvChk.checked ? '1' : '0');
+      const st = document.getElementById('av2-status');
+      try {
+        if (bridge() && bridge().setGameVision) {
+          const msg = bridge().setGameVision(gvChk.checked);
+          if (st) st.textContent = msg;
+        }
+      } catch (e) {}
+    };
+    gvChk.addEventListener('change', applyGv);
+    setTimeout(applyGv, 800);
   })();
 })();

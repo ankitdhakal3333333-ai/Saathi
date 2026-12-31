@@ -273,6 +273,22 @@ public class AgentBridge {{
     }}
 
     @JavascriptInterface
+    @JavascriptInterface
+    public String setGameVision(boolean on) {{
+        GameVisionEngine.setEnabled(on);
+        return on ? "🎮 Game Vision ON (10 modules)" : "Game Vision OFF";
+    }}
+
+    @JavascriptInterface
+    public String gameVisionStatus() {{
+        return GameVisionEngine.isEnabled() ? "ON" : "OFF";
+    }}
+
+    @JavascriptInterface
+    public String gameSessionSummary() {{
+        return GameVisionEngine.getSessionSummary();
+    }}
+
     public String shizukuStatus() {{
         return ShizukuBridge.statusText();
     }}
