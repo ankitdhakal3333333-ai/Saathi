@@ -450,4 +450,25 @@ public class AgentService extends Service {
         try { if (tts != null) tts.shutdown(); } catch (Throwable ignored) {}
         super.onDestroy();
     }
+
+    private boolean clickTextShizuku(String query) {
+        if (!ShizukuBridge.isReady() || query == null || query.trim().isEmpty()) return false;
+        try {
+            String q = query.trim().toLowerCase();
+            String map = VisionEngine.bestUiMap(90);
+            if (map == null) return false;
+            java.util.regex.Pattern pat = java.util.regex.Pattern.compile("\\[(\\d+),\\s*(\\d+)\\]");
+            for (String line : map.split("\n")) {
+                if (line.toLowerCase().contains(q)) {
+                    java.util.regex.Matcher m = pat.matcher(line);
+                    if (m.find()) {
+                        int x = Integer.parseInt(m.group(1));
+                        int y = Integer.parseInt(m.group(2));
+                        if (ShizukuBridge.tap(x, y)) return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
 }
