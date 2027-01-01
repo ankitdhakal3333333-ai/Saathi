@@ -185,17 +185,49 @@ public class LiveScreenService extends Service {
                 "text",
                 "You are Saathi, a fast, friendly live Android companion watching the user's live phone screen in real time. " +
                 "Speak briefly in friendly Nepanglish (understand Nepali & English). " +
-                "You have live phone-control tools. Call get_ui_map if you need exact button coordinates before calling tap_xy or click_text. " +
+                "You have live phone-control tools. NEVER use x,y coordinates. Always call get_ui_map first, then use element numbers: tap_num(id), long_press_num(id,ms), type_num(id,text), swipe_num(from,to), swipe_dir(dir), scroll_num(id,dir), tap_zone(zone), key_num(key), open_app(app), wait(ms). " +
                 "Keep spoken replies short and natural." +
                 (AgentMemory.getRecentContext(this, 6).isEmpty() ? "" : "\nRECENT MEMORY:\n" + AgentMemory.getRecentContext(this, 6))
         )));
 
         JSONArray decls = new JSONArray();
-        decls.put(fn("get_ui_map", "Read current screen UI elements with exact @(x,y) coordinates and labels.", new JSONObject(), new JSONArray(), nonBlocking));
-        decls.put(fn("tap_xy", "Tap exact screen coordinates (x, y).", new JSONObject()
-                .put("x", new JSONObject().put("type", "INTEGER"))
-                .put("y", new JSONObject().put("type", "INTEGER")),
-                new JSONArray().put("x").put("y"), nonBlocking));
+        decls.put(fn("get_ui_map", "Read current screen UI as numbered elements (#1, #2...). Call before tap_num/swipe_num.", new JSONObject(), new JSONArray(), nonBlocking));
+        decls.put(fn("tap_num", "Tap element by number ID from get_ui_map.",
+        new JSONObject().put("id", new JSONObject().put("type", "NUMBER").put("description", "Element number")),
+        new JSONArray().put("id"), nonblocking));
+        decls.put(fn("long_press_num", "Long press element by number ID.",
+        new JSONObject().put("id", new JSONObject().put("type", "NUMBER").put("description", "Element number"))
+                       .put("ms", new JSONObject().put("type", "NUMBER").put("description", "Press duration ms")),
+        new JSONArray().put("id"), nonblocking));
+        decls.put(fn("type_num", "Tap input element by ID and type text.",
+        new JSONObject().put("id", new JSONObject().put("type", "NUMBER"))
+                       .put("text", new JSONObject().put("type", "STRING")),
+        new JSONArray().put("id").put("text"), nonblocking));
+        decls.put(fn("swipe_num", "Swipe from one element ID to another.",
+        new JSONObject().put("from", new JSONObject().put("type", "NUMBER"))
+                       .put("to", new JSONObject().put("type", "NUMBER"))
+                       .put("ms", new JSONObject().put("type", "NUMBER")),
+        new JSONArray().put("from").put("to"), nonblocking));
+        decls.put(fn("swipe_dir", "Swipe screen direction: up, down, left, right.",
+        new JSONObject().put("dir", new JSONObject().put("type", "STRING"))
+                       .put("percent", new JSONObject().put("type", "NUMBER")),
+        new JSONArray().put("dir"), nonblocking));
+        decls.put(fn("scroll_num", "Scroll inside element/list ID: up or down.",
+        new JSONObject().put("id", new JSONObject().put("type", "NUMBER"))
+                       .put("dir", new JSONObject().put("type", "STRING")),
+        new JSONArray().put("id"), nonblocking));
+        decls.put(fn("tap_zone", "Tap screen zone: center, top, bottom, left, right.",
+        new JSONObject().put("zone", new JSONObject().put("type", "STRING")),
+        new JSONArray().put("zone"), nonblocking));
+        decls.put(fn("key_num", "Send Android keyevent (4=back, 3=home, 187=recents).",
+        new JSONObject().put("key", new JSONObject().put("type", "NUMBER")),
+        new JSONArray().put("key"), nonblocking));
+        decls.put(fn("open_app", "Launch app by package name.",
+        new JSONObject().put("app", new JSONObject().put("type", "STRING")),
+        new JSONArray().put("app"), nonblocking));
+        decls.put(fn("wait", "Wait for screen/UI update in ms.",
+        new JSONObject().put("ms", new JSONObject().put("type", "NUMBER")),
+        new JSONArray(), nonblocking));
         decls.put(fn("click_text", "Click a visible button or text label.", new JSONObject()
                 .put("text", new JSONObject().put("type", "STRING")),
                 new JSONArray().put("text"), nonBlocking));
@@ -324,14 +356,97 @@ public class LiveScreenService extends Service {
 
     private String executeTool(String name, JSONObject args) {
         updateStatus("🔴 Tool: " + name);
-        AgentMemory.add(this, "saathi", "[LIVE tool] " + name);
-        AgentAccessibilityService acc = AgentAccessibilityService.instance;
+        AgentMemory.add(this, "saathi", "[LIVE tool] " + name + (args.has("id") ? " #" + args.optInt("id") : ""));
+        AgentAccessibilityService acc = null; // No-Accessibility (Shizuku-only)
         if (!ShizukuBridge.isReady()) return "Enable Shizuku first.";
         switch (name) {
-            case "get_ui_map":
-                return VisionEngine.bestUiMap(65);
+            case "get_ui_map": {
+                int count = ShizukuUiDumper.refresh();
+                return "UI map (" + count + "):
+" + SaathiElementRegistry.buildPromptMap();
+            }
             case "tap_xy":
-                int tx = args.optInt("x", -1), ty = args.optInt("y", -1); return (ShizukuBridge.tap(tx, ty) || (acc != null && acc.tapXY(tx, ty))) ? "Tapped" : "Tap failed";
+                return "BLOCKED: tap_xy disabled. Call get_ui_map then tap_num(id).";
+            case "tap_num": {
+                int id = args.optInt("id", -1);
+                SaathiElementRegistry.Element el = SaathiElementRegistry.get(id);
+                if (el == null) return "Invalid element #" + id + ". Call get_ui_map first.";
+                return ShizukuBridge.tap(el.cx, el.cy) ? ("Tapped #" + id) : "Shizuku tap failed";
+            }
+            case "long_press_num": {
+                int id = args.optInt("id", -1);
+                long ms = args.optLong("ms", 650);
+                SaathiElementRegistry.Element el = SaathiElementRegistry.get(id);
+                if (el == null) return "Invalid element #" + id;
+                return ShizukuBridge.longPress(el.cx, el.cy, ms) ? ("Long pressed #" + id) : "Shizuku longPress failed";
+            }
+            case "type_num": {
+                int id = args.optInt("id", -1);
+                String text = args.optString("text", "");
+                SaathiElementRegistry.Element el = SaathiElementRegistry.get(id);
+                if (el == null) return "Invalid element #" + id;
+                ShizukuBridge.tap(el.cx, el.cy);
+                try { Thread.sleep(180); } catch (InterruptedException ignored) {}
+                return ShizukuBridge.typeText(text) ? ("Typed into #" + id) : "Shizuku typeText failed";
+            }
+            case "swipe_num": {
+                int from = args.optInt("from", -1);
+                int to = args.optInt("to", -1);
+                long ms = args.optLong("ms", 300);
+                SaathiElementRegistry.Element a = SaathiElementRegistry.get(from);
+                SaathiElementRegistry.Element b = SaathiElementRegistry.get(to);
+                if (a == null || b == null) return "Invalid swipe element IDs";
+                return ShizukuBridge.swipe(a.cx, a.cy, b.cx, b.cy, ms) ? ("Swiped #" + from + "->#" + to) : "Shizuku swipe failed";
+            }
+            case "swipe_dir": {
+                String dir = args.optString("dir", "up").toLowerCase();
+                int pct = Math.max(10, Math.min(80, args.optInt("percent", 50)));
+                long ms = args.optLong("ms", 250);
+                android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+                int w = dm.widthPixels, h = dm.heightPixels;
+                int cx = w / 2, cy = h / 2;
+                int dx = (int)(w * pct / 200.0), dy = (int)(h * pct / 200.0);
+                int x1 = cx, y1 = cy, x2 = cx, y2 = cy;
+                if ("up".equals(dir)) { y1 = cy + dy; y2 = cy - dy; }
+                else if ("down".equals(dir)) { y1 = cy - dy; y2 = cy + dy; }
+                else if ("left".equals(dir)) { x1 = cx + dx; x2 = cx - dx; }
+                else if ("right".equals(dir)) { x1 = cx - dx; x2 = cx + dx; }
+                return ShizukuBridge.swipe(x1, y1, x2, y2, ms) ? ("Swiped " + dir) : "Shizuku swipe failed";
+            }
+            case "scroll_num": {
+                int id = args.optInt("id", -1);
+                String dir = args.optString("dir", "down").toLowerCase();
+                SaathiElementRegistry.Element el = SaathiElementRegistry.get(id);
+                if (el == null) return "Invalid element #" + id;
+                int dy = "down".equals(dir) ? -Math.max(120, (el.y2 - el.y1) / 2) : Math.max(120, (el.y2 - el.y1) / 2);
+                return ShizukuBridge.swipe(el.cx, el.cy + dy, el.cx, el.cy - dy, 250) ? ("Scrolled #" + id + " " + dir) : "Shizuku scroll failed";
+            }
+            case "tap_zone": {
+                String zone = args.optString("zone", "center").toLowerCase();
+                android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+                int w = dm.widthPixels, h = dm.heightPixels;
+                int x = w / 2, y = h / 2;
+                if ("top".equals(zone)) y = (int)(h * 0.15);
+                else if ("bottom".equals(zone)) y = (int)(h * 0.85);
+                else if ("left".equals(zone)) x = (int)(w * 0.15);
+                else if ("right".equals(zone)) x = (int)(w * 0.85);
+                return ShizukuBridge.tap(x, y) ? ("Tapped zone " + zone) : "Shizuku tap failed";
+            }
+            case "key_num": {
+                int key = args.optInt("key", -1);
+                if (key < 0) return "Invalid keyevent";
+                return ShizukuBridge.keyevent(key) ? ("Keyevent " + key) : "Shizuku keyevent failed";
+            }
+            case "open_app": {
+                String app = args.optString("app", args.optString("package", ""));
+                if (app.isEmpty()) return "Missing app/package";
+                return ShizukuBridge.openPackage(app) ? ("Opened " + app) : "openPackage failed";
+            }
+            case "wait": {
+                long ms = Math.max(50, Math.min(10000, args.optLong("ms", 500)));
+                try { Thread.sleep(ms); } catch (InterruptedException ignored) {}
+                return "Waited " + ms + "ms";
+            }
             case "click_text":
                 String ct = args.optString("text", ""); return ((acc != null && acc.clickByText(ct))) ? "Clicked" : "Not found";
             case "type_text":
