@@ -2,6 +2,21 @@
   {
     "date": "2027-01-01",
     "category": "auto-learn",
+    "text": "Leverage the Google Generative AI SDK in your Python scripts to integrate Gemini's reasoning capabilities into your workflows."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
+    "text": "Create a shell script in Termux and add it to your PATH to automate routine terminal commands."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
+    "text": "Use Android Studio's Layout Inspector to debug UI elements in real-time."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
     "text": "Write a small Python script each day to interact with the Gemini API and automate a repetitive text processing task."
   },
   {
