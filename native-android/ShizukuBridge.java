@@ -17,7 +17,7 @@ import java.util.Locale;
 
 public class ShizukuBridge {
     public static boolean isInstalled() {
-        return ShizukuCore.isInstalled();
+        return isRunning();
     }
     private static final int REQ_CODE = 1001;
 
