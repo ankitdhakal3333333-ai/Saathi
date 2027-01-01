@@ -326,7 +326,7 @@ public class LiveScreenService extends Service {
         updateStatus("🔴 Tool: " + name);
         AgentMemory.add(this, "saathi", "[LIVE tool] " + name);
         AgentAccessibilityService acc = AgentAccessibilityService.instance;
-        if (acc == null && !ShizukuBridge.isReady()) return "Enable Shizuku or Accessibility first.";
+        if (!ShizukuBridge.isReady()) return "Enable Shizuku first.";
         switch (name) {
             case "get_ui_map":
                 return VisionEngine.bestUiMap(65);

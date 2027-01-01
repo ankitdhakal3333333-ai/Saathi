@@ -166,8 +166,8 @@ public class AgentBridge {{
 
     @JavascriptInterface
     public String start(String goal, String apiKey, boolean vision, String model, int maxSteps) {{
-        if (AgentAccessibilityService.instance == null) {{
-            return "Enable Accessibility first!";
+        if (!ShizukuBridge.isReady()) {{
+            return "Enable Shizuku first!";
         }}
         Intent i = new Intent(ctx, AgentService.class);
         i.setAction(AgentService.ACTION_START);

@@ -178,8 +178,8 @@ public class AgentService extends Service {
             for (int step = 1; !stopTaskFlag; step++) {
                 lastStep = step;
                 AgentAccessibilityService acc = AgentAccessibilityService.instance;
-                if (acc == null && !ShizukuBridge.isReady()) {
-                    finishTask("Enable Shizuku or Accessibility first", true);
+                if (!ShizukuBridge.isReady()) {
+                    finishTask("Enable Shizuku first", true);
                     return;
                 }
 
