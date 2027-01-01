@@ -1,5 +1,5 @@
 // Helper class for managing agent history and context memory in the Android app.
-package __PKG__;
+package x.get;
 
 import android.content.Context;
 import org.json.JSONArray;

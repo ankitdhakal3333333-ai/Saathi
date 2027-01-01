@@ -1,4 +1,4 @@
-package __PKG__;
+package x.get;
 
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;

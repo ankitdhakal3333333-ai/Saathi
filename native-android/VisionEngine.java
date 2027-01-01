@@ -1,4 +1,4 @@
-package __PKG__;
+package x.get;
 
 import android.graphics.Bitmap;
 import android.graphics.Rect;

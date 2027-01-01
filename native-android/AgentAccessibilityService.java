@@ -1,4 +1,4 @@
-package __PKG__;
+package x.get;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;

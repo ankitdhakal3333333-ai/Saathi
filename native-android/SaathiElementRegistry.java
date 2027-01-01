@@ -1,4 +1,4 @@
-package __PKG__;
+package x.get;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -7,12 +7,18 @@ import java.util.List;
 
 public class SaathiElementRegistry {
     public static class Element {
-        public int id; public String text; public String cls;
+        public int id;
+        public String text;
+        public String cls;
         public int x1, y1, x2, y2, cx, cy;
-        public boolean clickable, editable; public String source;
+        public boolean clickable, editable;
+        public String source;
     }
+
     private static final List<Element> ITEMS = new ArrayList<>();
+
     public static synchronized void clear() { ITEMS.clear(); }
+
     public static synchronized Element add(String text, String cls, int[] b, boolean clickable, boolean editable, String source) {
         Element e = new Element();
         e.id = ITEMS.size() + 1;
@@ -26,10 +32,21 @@ public class SaathiElementRegistry {
         ITEMS.add(e);
         return e;
     }
+
     public static synchronized Element get(int id) {
         if (id < 1 || id > ITEMS.size()) return null;
         return ITEMS.get(id - 1);
     }
+
+    public static synchronized Element findByText(String text) {
+        if (text == null) return null;
+        String q = text.trim().toLowerCase();
+        for (Element e : ITEMS) {
+            if (e.text != null && e.text.toLowerCase().contains(q)) return e;
+        }
+        return null;
+    }
+
     public static synchronized String buildPromptMap() {
         if (ITEMS.isEmpty()) return "(no UI elements — call get_ui_map again)";
         StringBuilder sb = new StringBuilder();
@@ -42,6 +59,7 @@ public class SaathiElementRegistry {
         }
         return sb.toString();
     }
+
     public static synchronized JSONArray listJson() {
         JSONArray arr = new JSONArray();
         for (Element e : ITEMS) {

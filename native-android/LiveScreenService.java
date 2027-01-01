@@ -1,4 +1,4 @@
-package __PKG__;
+package x.get;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -362,7 +362,8 @@ public class LiveScreenService extends Service {
         switch (name) {
             case "get_ui_map": {
                 int count = ShizukuUiDumper.refresh();
-                return "UI map (" + count + "):\n" + SaathiElementRegistry.buildPromptMap();
+                return "UI map (" + count + "):
+" + SaathiElementRegistry.buildPromptMap();
             }
             case "tap_xy":
                 return "BLOCKED: tap_xy disabled. Call get_ui_map then tap_num(id).";
@@ -446,8 +447,14 @@ public class LiveScreenService extends Service {
                 try { Thread.sleep(ms); } catch (InterruptedException ignored) {}
                 return "Waited " + ms + "ms";
             }
-            case "click_text":
-                String ct = args.optString("text", ""); return ((acc != null && acc.clickByText(ct))) ? "Clicked" : "Not found";
+            case "click_text": {
+                String pt = args.optString("text", "");
+                SaathiElementRegistry.Element el = SaathiElementRegistry.findByText(pt);
+                if (el != null && ShizukuBridge.tap(el.cx, el.cy)) {
+                    return "Clicked #" + el.id + " (" + pt + ")";
+                }
+                return "Text not found in UI map: " + pt;
+            }
             case "type_text":
                 return ActionEngine.typeText(args.optString("text", "")) ? "Typed" : "No focused input";
             case "append_text":
