@@ -119,6 +119,18 @@ def patch_manifest(manifest_path):
             txt = re.sub(r'(<manifest[^>]*>)',
                          rf'\1\n    <uses-permission android:name="{p}" />', txt, count=1)
 
+    if "rikka.shizuku.ShizukuProvider" not in txt:
+        shizuku_provider = """
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+"""
+        txt = txt.replace("</application>", shizuku_provider + "\n    </application>", 1)
+
     if "AgentAccessibilityService" not in txt:
         acc_block = """
         <service
@@ -167,7 +179,8 @@ public class AgentBridge {{
     @JavascriptInterface
     public String start(String goal, String apiKey, boolean vision, String model, int maxSteps) {{
         if (!ShizukuBridge.isReady()) {{
-            return "Enable Shizuku first!";
+            if (ShizukuBridge.isInstalled()) {{ ShizukuBridge.requestPermission(); }}
+            return ShizukuBridge.statusText();
         }}
         Intent i = new Intent(ctx, AgentService.class);
         i.setAction(AgentService.ACTION_START);
