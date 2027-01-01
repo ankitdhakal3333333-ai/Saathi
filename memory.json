@@ -2,6 +2,21 @@
   {
     "date": "2027-01-01",
     "category": "auto-learn",
+    "text": "Automate data processing tasks by integrating the google-generativeai Python SDK with local CSV files."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
+    "text": "Create shell aliases in your .bashrc file to execute complex Termux command chains with single keywords."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
+    "text": "Use Android Studio's Layout Inspector to identify and debug UI components in real-time."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
     "text": "Develop one small Python script daily that utilizes the Google Generative AI SDK to process text or data."
   },
   {
