@@ -179,7 +179,7 @@ public class AgentBridge {{
     @JavascriptInterface
     public String start(String goal, String apiKey, boolean vision, String model, int maxSteps) {{
         if (!ShizukuBridge.isReady()) {{
-            if (ShizukuBridge.isInstalled()) {{ ShizukuBridge.requestPermission(); }}
+            ShizukuBridge.requestPermission();
             return ShizukuBridge.statusText();
         }}
         Intent i = new Intent(ctx, AgentService.class);
