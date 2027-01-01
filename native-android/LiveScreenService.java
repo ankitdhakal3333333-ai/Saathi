@@ -333,7 +333,7 @@ public class LiveScreenService extends Service {
             case "tap_xy":
                 int tx = args.optInt("x", -1), ty = args.optInt("y", -1); return (ShizukuBridge.tap(tx, ty) || (acc != null && acc.tapXY(tx, ty))) ? "Tapped" : "Tap failed";
             case "click_text":
-                String ct = args.optString("text", ""); return (clickTextShizuku(ct) || (acc != null && acc.clickByText(ct))) ? "Clicked" : "Not found";
+                String ct = args.optString("text", ""); return ((acc != null && acc.clickByText(ct))) ? "Clicked" : "Not found";
             case "type_text":
                 return ActionEngine.typeText(args.optString("text", "")) ? "Typed" : "No focused input";
             case "append_text":
