@@ -91,7 +91,7 @@
   const _lx=document.getElementById('av2-live-stop'); if(_lx) _lx.onclick = () => {
     if (bridge() && bridge().stopLive) statusEl.textContent = bridge().stopLive();
   };
-  document.getElementById('av2-acc').onclick = () => {
+  var _accBtn = document.getElementById('av2-acc'); if (_accBtn) _accBtn.onclick = () => {
     if (bridge()) bridge().openAccessibility();
     else statusEl.textContent = 'Native APK bridge not available (browser mode).';
   };
