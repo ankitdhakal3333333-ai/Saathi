@@ -99,15 +99,55 @@ public class ShizukuCore {
         }
     }
 
-    /** Raw screencap -p directly to Bitmap for NDK C++ & ML Kit Vision. */
+    /** Fast raw screencap (RGBA_8888, no PNG overhead) with automatic -p fallback. */
     public static Bitmap screenshotBitmap() {
         if (!isReady()) return null;
+        Bitmap fast = screenshotBitmapRaw();
+        if (fast != null) return fast;
+        return screenshotBitmapPngFallback();
+    }
+
+    private static Bitmap screenshotBitmapRaw() {
+        Process p = null;
+        try {
+            p = spawnSh(new String[]{"sh", "-c", "screencap"});
+            ByteArrayOutputStream raw = new ByteArrayOutputStream(4 * 1024 * 1024);
+            try (InputStream is = p.getInputStream()) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = is.read(buf)) != -1) raw.write(buf, 0, n);
+            }
+            p.waitFor();
+            byte[] data = raw.toByteArray();
+            if (data.length < 16) return null;
+            java.nio.ByteBuffer hdr = java.nio.ByteBuffer.wrap(data, 0, 16)
+                    .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            int w = hdr.getInt(0);
+            int h = hdr.getInt(4);
+            int fmt = hdr.getInt(8); // 1 = RGBA_8888
+            if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || fmt != 1) return null;
+            int expected = w * h * 4;
+            int offset = -1;
+            if (data.length == expected + 12) offset = 12;
+            else if (data.length == expected + 16) offset = 16;
+            if (offset < 0) return null;
+            Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            bmp.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(data, offset, expected));
+            return bmp;
+        } catch (Throwable e) {
+            return null;
+        } finally {
+            try { if (p != null) p.destroy(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private static Bitmap screenshotBitmapPngFallback() {
         Process p = null;
         try {
             p = spawnSh(new String[]{"sh", "-c", "screencap -p"});
             ByteArrayOutputStream raw = new ByteArrayOutputStream(262144);
             try (InputStream is = p.getInputStream()) {
-                byte[] buf = new byte[16384];
+                byte[] buf = new byte[32768];
                 int n;
                 while ((n = is.read(buf)) != -1) raw.write(buf, 0, n);
             }
