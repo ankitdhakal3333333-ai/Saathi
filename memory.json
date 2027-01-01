@@ -2,6 +2,21 @@
   {
     "date": "2027-01-01",
     "category": "auto-learn",
+    "text": "Develop one small Python script daily that utilizes the Google Generative AI SDK to process text or data."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
+    "text": "Write a Termux shell script each day to automate a repetitive task like file organization or system updates."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
+    "text": "Build a simple UI component in Android Studio daily to master Jetpack Compose syntax."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
     "text": "Leverage the Google Generative AI SDK in your Python scripts to integrate Gemini's reasoning capabilities into your workflows."
   },
   {
