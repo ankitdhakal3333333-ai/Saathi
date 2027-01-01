@@ -362,8 +362,7 @@ public class LiveScreenService extends Service {
         switch (name) {
             case "get_ui_map": {
                 int count = ShizukuUiDumper.refresh();
-                return "UI map (" + count + "):
-" + SaathiElementRegistry.buildPromptMap();
+                return "UI map (" + count + "):\n" + SaathiElementRegistry.buildPromptMap();
             }
             case "tap_xy":
                 return "BLOCKED: tap_xy disabled. Call get_ui_map then tap_num(id).";
