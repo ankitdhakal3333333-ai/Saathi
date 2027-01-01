@@ -1,5 +1,20 @@
 [
   {
+    "date": "2027-01-01",
+    "category": "auto-learn",
+    "text": "Write a small Python script each day to interact with the Gemini API and automate a repetitive text processing task."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
+    "text": "Create a shell script in Termux to automate your daily file backups or system updates."
+  },
+  {
+    "date": "2027-01-01",
+    "category": "auto-learn",
+    "text": "Practice building one simple UI component daily using Jetpack Compose to master Android layouts."
+  },
+  {
     "date": "2026-12-31",
     "category": "auto-learn",
     "text": "Implement Gemini's function calling to allow your AI agents to interact with external APIs dynamically."
