@@ -16,6 +16,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 public class ShizukuBridge {
+    public static boolean isInstalled() {
+        return ShizukuCore.isInstalled();
+    }
     private static final int REQ_CODE = 1001;
 
     private static final String[] BLOCKED = new String[]{
