@@ -1,4 +1,4 @@
-package x.get;
+package com.saathi.app;
 
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;

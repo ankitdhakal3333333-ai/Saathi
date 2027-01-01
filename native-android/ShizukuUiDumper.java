@@ -1,4 +1,4 @@
-package x.get;
+package com.saathi.app;
 
 public class ShizukuUiDumper {
     private static final String XML_PATH = "/data/local/tmp/saathi_ui.xml";

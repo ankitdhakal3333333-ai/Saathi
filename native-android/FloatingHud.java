@@ -1,5 +1,5 @@
 // Floating HUD controller for displaying agent status and interactive controls.
-package x.get;
+package com.saathi.app;
 
 import android.content.Context;
 import android.graphics.Color;

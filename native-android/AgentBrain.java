@@ -1,5 +1,5 @@
 // AgentBrain - Core decision-making and reasoning engine for Saathi Android agent
-package x.get;
+package com.saathi.app;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
