@@ -178,8 +178,8 @@ public class AgentService extends Service {
             for (int step = 1; !stopTaskFlag; step++) {
                 lastStep = step;
                 AgentAccessibilityService acc = AgentAccessibilityService.instance;
-                if (acc == null) {
-                    finishTask("Enable Accessibility first", true);
+                if (acc == null && !ShizukuBridge.isReady()) {
+                    finishTask("Enable Shizuku or Accessibility first", true);
                     return;
                 }
 
@@ -208,7 +208,7 @@ public class AgentService extends Service {
 
                 boolean autoVision = savedVision || sameScreenCount >= 2;
                 String shot = autoVision ? (ShizukuBridge.isReady() ? ShizukuBridge.screenshotBase64() : null) : null;
-                if (autoVision && shot == null) shot = acc.takeScreenshotBase64();
+                if (autoVision && shot == null && acc != null) shot = acc.takeScreenshotBase64();
                 String mem = AgentMemory.getRecentContext(this, 4);
                 List<String> ctxHist = new ArrayList<>(milestones);
                 ctxHist.addAll(history);
@@ -283,12 +283,12 @@ public class AgentService extends Service {
             String out = ShizukuBridge.exec(shCmd);
             return (out != null && !out.isEmpty()) ? out.replace("\n", " ") : "Shell OK";
         }
-        if (cmd.startsWith("OPEN|")) return acc.openAppByName(this, cmd.substring(5).trim());
+        if (cmd.startsWith("OPEN|")) { String n = cmd.substring(5).trim(); if (ActionEngine.openAppByName(this, n)) return "Opened " + n; return acc != null ? acc.openAppByName(this, n) : "App not found"; }
         if (cmd.startsWith("TAP_XY|")) {
             try {
                 String[] xy = cmd.substring(7).trim().split(",");
                 int x = Integer.parseInt(xy[0].trim()), y = Integer.parseInt(xy[1].trim());
-                return (ShizukuBridge.tap(x, y) || acc.tapXY(x, y)) ? "Tapped (" + x + "," + y + ")" : "Tap failed";
+                return (ShizukuBridge.tap(x, y) || (acc != null && acc.tapXY(x, y))) ? "Tapped (" + x + "," + y + ")" : "Tap failed";
             } catch (Throwable e) { return "Bad TAP_XY"; }
         }
         if (cmd.startsWith("LONG_PRESS|")) {
@@ -296,41 +296,41 @@ public class AgentService extends Service {
                 String[] p = cmd.substring(11).trim().split(",");
                 int x = Integer.parseInt(p[0].trim()), y = Integer.parseInt(p[1].trim());
                 long ms = p.length >= 3 ? Long.parseLong(p[2].trim()) : 650L;
-                return (ShizukuBridge.longPress(x, y, ms) || acc.longPressXY(x, y, ms)) ? "Long-pressed" : "Long-press failed";
+                return (ShizukuBridge.longPress(x, y, ms) || (acc != null && acc.longPressXY(x, y, ms))) ? "Long-pressed" : "Long-press failed";
             } catch (Throwable e) { return "Bad LONG_PRESS"; }
         }
         if (cmd.startsWith("DOUBLE_TAP|")) {
             try {
                 String[] p = cmd.substring(11).trim().split(",");
                 int x = Integer.parseInt(p[0].trim()), y = Integer.parseInt(p[1].trim());
-                return acc.doubleTapXY(x, y) ? "Double-tapped" : "Double-tap failed";
+                return (ShizukuCore.isReady() ? !ShizukuCore.execFast("input tap " + x + " " + y + "; sleep 0.08; input tap " + x + " " + y).startsWith("BLOCKED") : (acc != null && acc.doubleTapXY(x, y))) ? "Double-tapped" : "Double-tap failed";
             } catch (Throwable e) { return "Bad DOUBLE_TAP"; }
         }
         if (cmd.startsWith("SWIPE|")) {
             try {
                 String[] p = cmd.substring(6).trim().split(",");
-                return acc.swipe(Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()),
+                return ((acc != null && acc.swipe(Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()),
                         Integer.parseInt(p[2].trim()), Integer.parseInt(p[3].trim()),
-                        p.length >= 5 ? Long.parseLong(p[4].trim()) : 320L) ? "Swiped" : "Swipe failed";
+                        p.length >= 5 ? Long.parseLong(p[4].trim()) : 320L)) || (ShizukuCore.isReady() && !ShizukuCore.execFast("input swipe " + p[0].trim() + " " + p[1].trim() + " " + p[2].trim() + " " + p[3].trim() + " 300").startsWith("BLOCKED"))) ? "Swiped" : "Swipe failed";
             } catch (Throwable e) { return "Bad SWIPE"; }
         }
-        if (cmd.equals("PRESS_ENTER")) return (ShizukuBridge.keyevent(66) || acc.pressEnter()) ? "Enter" : "Enter failed";
-        if (cmd.equals("KEY_BACKSPACE")) return (ShizukuBridge.keyevent(67) || acc.backspaceFocused()) ? "Backspace" : "No input";
-        if (cmd.equals("CLEAR_FIELD")) return acc.clearFocused() ? "Cleared" : "No input";
-        if (cmd.startsWith("CLICK|")) return acc.clickByText(cmd.substring(6).trim()) ? "Clicked" : "Not found";
+        if (cmd.equals("PRESS_ENTER")) return (ShizukuBridge.keyevent(66) || (acc != null && acc.pressEnter())) ? "Enter" : "Enter failed";
+        if (cmd.equals("KEY_BACKSPACE")) return (ShizukuBridge.keyevent(67) || (acc != null && acc.backspaceFocused())) ? "Backspace" : "No input";
+        if (cmd.equals("CLEAR_FIELD")) return (ShizukuCore.isReady() ? !ShizukuCore.execFast("input keycombination 113 29; input keyevent 67").startsWith("BLOCKED") : (acc != null && acc.clearFocused())) ? "Cleared" : "No input";
+        if (cmd.startsWith("CLICK|")) { String q = cmd.substring(6).trim(); return (clickTextShizuku(q) || (acc != null && acc.clickByText(q))) ? "Clicked" : "Not found"; }
         if (cmd.startsWith("APPEND|")) {
             String txt = cmd.substring(7).replace("\\n", "\n").replace("\\t", "\t");
-            boolean ok = acc.appendTextIntoFocused(txt);
-            if (!ok) ok = acc.pasteIntoFocused(this, txt);
+            boolean ok = (acc != null && acc.appendTextIntoFocused(txt)) || ShizukuBridge.typeText(txt);
+            if (!ok && acc != null) ok = acc.pasteIntoFocused(this, txt);
             return ok ? "Appended" : "No focused input";
         }
         if (cmd.startsWith("TYPE|")) {
             String txt = cmd.substring(5).replace("\\n", "\n").replace("\\t", "\t");
-            return (acc.typeIntoFocused(txt) || ShizukuBridge.typeText(txt)) ? "Typed" : "No focused input";
+            return ((ShizukuBridge.isReady() && ShizukuBridge.typeText(txt)) || (acc != null && acc.typeIntoFocused(txt))) ? "Typed" : "No focused input";
         }
         if (cmd.startsWith("PASTE|")) {
             String txt = cmd.substring(6).replace("\\n", "\n").replace("\\t", "\t");
-            return acc.pasteIntoFocused(this, txt) ? "Pasted" : "Paste failed";
+            return ((acc != null && acc.pasteIntoFocused(this, txt)) || ShizukuBridge.keyevent(279)) ? "Pasted" : "Paste failed";
         }
         if (cmd.equals("WAIT") || cmd.startsWith("WAIT|")) {
             long ms = 1000;

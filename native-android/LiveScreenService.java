@@ -326,20 +326,20 @@ public class LiveScreenService extends Service {
         updateStatus("🔴 Tool: " + name);
         AgentMemory.add(this, "saathi", "[LIVE tool] " + name);
         AgentAccessibilityService acc = AgentAccessibilityService.instance;
-        if (acc == null) return "Accessibility service is not enabled.";
+        if (acc == null && !ShizukuBridge.isReady()) return "Enable Shizuku or Accessibility first.";
         switch (name) {
             case "get_ui_map":
                 return VisionEngine.bestUiMap(65);
             case "tap_xy":
-                return acc.tapXY(args.optInt("x", -1), args.optInt("y", -1)) ? "Tapped" : "Tap failed";
+                int tx = args.optInt("x", -1), ty = args.optInt("y", -1); return (ShizukuBridge.tap(tx, ty) || (acc != null && acc.tapXY(tx, ty))) ? "Tapped" : "Tap failed";
             case "click_text":
-                return acc.clickByText(args.optString("text", "")) ? "Clicked" : "Not found";
+                String ct = args.optString("text", ""); return (clickTextShizuku(ct) || (acc != null && acc.clickByText(ct))) ? "Clicked" : "Not found";
             case "type_text":
                 return ActionEngine.typeText(args.optString("text", "")) ? "Typed" : "No focused input";
             case "append_text":
-                return acc.appendTextIntoFocused(args.optString("text", "")) ? "Appended" : "No focused input";
+                String at = args.optString("text", ""); return ((acc != null && acc.appendTextIntoFocused(at)) || ShizukuBridge.typeText(at)) ? "Appended" : "No focused input";
             case "paste_text":
-                return acc.pasteIntoFocused(this, args.optString("text", "")) ? "Pasted" : "Paste failed";
+                String pt = args.optString("text", ""); return ((acc != null && acc.pasteIntoFocused(this, pt)) || ShizukuBridge.keyevent(279)) ? "Pasted" : "Paste failed";
             case "press_enter":
                 return ActionEngine.pressEnter() ? "Enter pressed" : "Enter failed";
             case "scroll":
