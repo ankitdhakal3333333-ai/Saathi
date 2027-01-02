@@ -2,6 +2,16 @@
   {
     "date": "2027-01-02",
     "category": "auto-learn",
+    "text": "Use the Gemini API to build a simple Python script that categorizes your daily notes automatically."
+  },
+  {
+    "date": "2027-01-02",
+    "category": "auto-learn",
+    "text": "Create a shell script in Termux to automate your repetitive file management tasks using cron jobs."
+  },
+  {
+    "date": "2027-01-02",
+    "category": "auto-learn",
     "text": "Create a Gemini-powered Python script using the Google Generative AI SDK to summarize your daily tasks."
   },
   {
