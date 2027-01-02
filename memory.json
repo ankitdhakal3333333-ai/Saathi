@@ -1,5 +1,20 @@
 [
   {
+    "date": "2027-01-02",
+    "category": "auto-learn",
+    "text": "Leverage the google-generativeai SDK to build Python scripts that process local data using Gemini's multimodal capabilities."
+  },
+  {
+    "date": "2027-01-02",
+    "category": "auto-learn",
+    "text": "Use Termux cron or Tasker integration to schedule background shell scripts for automated file management."
+  },
+  {
+    "date": "2027-01-02",
+    "category": "auto-learn",
+    "text": "Master Android ViewBinding to eliminate repetitive findViewById calls and improve your code's type safety."
+  },
+  {
     "date": "2027-01-01",
     "category": "auto-learn",
     "text": "Automate data processing tasks by integrating the google-generativeai Python SDK with local CSV files."
